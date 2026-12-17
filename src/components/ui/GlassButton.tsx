@@ -2,7 +2,6 @@ import React from "react";
 import {
   ActivityIndicator,
   Pressable,
-  StyleSheet,
   Text,
   View,
   type StyleProp,
@@ -14,7 +13,7 @@ import Animated, {
   useSharedValue,
   withSpring,
 } from "react-native-reanimated";
-import { colors, radius, spacing } from "@/theme/colors";
+import { colors } from "@/theme/colors";
 import { motion } from "@/theme/motion";
 import { useHaptics } from "@/hooks/useHaptics";
 
@@ -29,11 +28,26 @@ export interface GlassButtonProps {
   loading?: boolean;
   fullWidth?: boolean;
   compact?: boolean;
+  className?: string;
   style?: StyleProp<ViewStyle>;
   accessibilityHint?: string;
 }
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
+
+const VARIANT_CLASSES: Record<GlassButtonVariant, string> = {
+  primary: "bg-accent border-accent",
+  accent: "bg-accentSoft/[0.14] border-accentSoft/[0.42]",
+  ghost: "bg-surface/[0.07] border-surface/[0.14]",
+  danger: "bg-danger/[0.16] border-danger/[0.36]",
+};
+
+const TEXT_CLASSES: Record<GlassButtonVariant, string> = {
+  primary: "text-accentInk",
+  accent: "text-accentSoft",
+  ghost: "text-surface",
+  danger: "text-danger",
+};
 
 export function GlassButton({
   label,
@@ -44,6 +58,7 @@ export function GlassButton({
   loading = false,
   fullWidth = false,
   compact = false,
+  className = "",
   style,
   accessibilityHint,
 }: GlassButtonProps) {
@@ -56,7 +71,7 @@ export function GlassButton({
     transform: [{ scale: scale.value }],
   }));
 
-  const textColor =
+  const spinnerColor =
     variant === "primary"
       ? colors.accentInk
       : variant === "danger"
@@ -84,22 +99,27 @@ export function GlassButton({
         }
       }}
       onPress={onPress}
-      style={[
-        styles.base,
-        compact ? styles.compact : styles.regular,
-        variantStyles[variant],
-        fullWidth && styles.fullWidth,
-        isDisabled && styles.disabled,
-        animatedStyle,
-        style,
-      ]}
+      className={[
+        "rounded-[14px] border items-center justify-center",
+        compact ? "min-h-[44px] px-4 py-2" : "min-h-[48px] px-5 py-3",
+        VARIANT_CLASSES[variant],
+        fullWidth ? "w-full" : "",
+        isDisabled ? "opacity-[0.42]" : "",
+        className,
+      ]
+        .filter(Boolean)
+        .join(" ")}
+      style={[animatedStyle, style]}
     >
       {loading ? (
-        <ActivityIndicator size="small" color={textColor} />
+        <ActivityIndicator size="small" color={spinnerColor} />
       ) : (
-        <View style={styles.inner}>
-          {icon ? <View style={styles.iconWrap}>{icon}</View> : null}
-          <Text style={[styles.label, { color: textColor }]} numberOfLines={1}>
+        <View className="flex-row items-center justify-center gap-2">
+          {icon ? <View className="items-center justify-center">{icon}</View> : null}
+          <Text
+            className={`text-[15px] font-semibold tracking-[0.1px] ${TEXT_CLASSES[variant]}`}
+            numberOfLines={1}
+          >
             {label}
           </Text>
         </View>
@@ -107,62 +127,3 @@ export function GlassButton({
     </AnimatedPressable>
   );
 }
-
-const variantStyles = StyleSheet.create({
-  primary: {
-    backgroundColor: colors.accent,
-    borderColor: colors.accent,
-  },
-  accent: {
-    backgroundColor: colors.accentSoftTint,
-    borderColor: colors.accentBorder,
-  },
-  ghost: {
-    backgroundColor: colors.glassFill,
-    borderColor: colors.glassBorder,
-  },
-  danger: {
-    backgroundColor: colors.dangerTint,
-    borderColor: colors.dangerBorder,
-  },
-});
-
-const styles = StyleSheet.create({
-  base: {
-    borderRadius: radius.md,
-    borderWidth: 1,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  regular: {
-    minHeight: 48,
-    paddingHorizontal: spacing.xl,
-    paddingVertical: spacing.md,
-  },
-  compact: {
-    minHeight: 44,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.sm,
-  },
-  fullWidth: {
-    width: "100%",
-  },
-  inner: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: spacing.sm,
-  },
-  iconWrap: {
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  label: {
-    fontSize: 15,
-    fontWeight: "600",
-    letterSpacing: 0.1,
-  },
-  disabled: {
-    opacity: 0.42,
-  },
-});

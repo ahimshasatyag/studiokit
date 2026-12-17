@@ -11,6 +11,7 @@ import { router } from "expo-router";
 import { Calendar, Plus } from "lucide-react-native";
 import { colors, radius, spacing } from "@/theme/colors";
 import { useAuth } from "@/hooks/useAuth";
+import { useTabBarCollapse } from "@/hooks/useTabBarCollapse";
 import { useStudioStore } from "@/store/useStudioStore";
 import {
   formatIDR,
@@ -50,6 +51,7 @@ function getBookingTone(status: BookingStatus): BadgeTone {
 
 export default function BookingsScreen() {
   const { user } = useAuth();
+  const { onTabBarScroll } = useTabBarCollapse();
   const bookings = useStudioStore((s) => s.bookings);
   const equipments = useStudioStore((s) => s.equipments);
   const units = useStudioStore((s) => s.units);
@@ -157,6 +159,8 @@ export default function BookingsScreen() {
         data={filtered}
         keyExtractor={(b) => b.id}
         renderItem={renderItem}
+        onScroll={onTabBarScroll}
+        scrollEventThrottle={16}
         contentContainerStyle={styles.listContent}
         ItemSeparatorComponent={() => <View style={styles.sep} />}
         ListEmptyComponent={

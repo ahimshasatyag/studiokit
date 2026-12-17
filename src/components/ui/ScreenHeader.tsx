@@ -1,9 +1,9 @@
 import React from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { router } from "expo-router";
 import { ChevronLeft } from "lucide-react-native";
-import { colors, radius, spacing } from "@/theme/colors";
+import { colors } from "@/theme/colors";
 import { useHaptics } from "@/hooks/useHaptics";
 
 export interface ScreenHeaderProps {
@@ -12,6 +12,7 @@ export interface ScreenHeaderProps {
   showBack?: boolean;
   onBack?: () => void;
   rightSlot?: React.ReactNode;
+  className?: string;
 }
 
 export function ScreenHeader({
@@ -20,6 +21,7 @@ export function ScreenHeader({
   showBack = false,
   onBack,
   rightSlot,
+  className = "",
 }: ScreenHeaderProps) {
   const insets = useSafeAreaInsets();
   const haptics = useHaptics();
@@ -38,73 +40,38 @@ export function ScreenHeader({
   };
 
   return (
-    <View style={[styles.container, { paddingTop: Math.max(insets.top, 12) + 8 }]}>
-      <View style={styles.row}>
+    <View
+      className={`px-5 pb-3 bg-base ${className}`}
+      style={{ paddingTop: Math.max(insets.top, 12) + 8 }}
+    >
+      <View className="flex-row items-center gap-3">
         {showBack ? (
           <Pressable
             onPress={handleBack}
             accessibilityRole="button"
             accessibilityLabel="Kembali"
-            style={({ pressed }) => [styles.backBtn, pressed && styles.pressed]}
+            className="w-11 h-11 rounded-[14px] bg-surface/[0.07] border border-surface/[0.14] items-center justify-center active:opacity-70"
           >
             <ChevronLeft size={22} color={colors.textPrimary} strokeWidth={1.9} />
           </Pressable>
         ) : null}
-        <View style={styles.titleBlock}>
-          <Text style={styles.title} numberOfLines={1}>
+
+        <View className="flex-1 gap-0.5">
+          <Text
+            className="text-surface text-[22px] font-bold tracking-[-0.3px]"
+            numberOfLines={1}
+          >
             {title}
           </Text>
           {subtitle ? (
-            <Text style={styles.subtitle} numberOfLines={1}>
+            <Text className="text-surface/[0.68] text-[13px]" numberOfLines={1}>
               {subtitle}
             </Text>
           ) : null}
         </View>
-        {rightSlot ? <View style={styles.rightSlot}>{rightSlot}</View> : null}
+
+        {rightSlot ? <View className="shrink-0">{rightSlot}</View> : null}
       </View>
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    paddingHorizontal: spacing.xl,
-    paddingBottom: spacing.md,
-    backgroundColor: colors.base,
-  },
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.md,
-  },
-  backBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: radius.md,
-    backgroundColor: colors.glassFill,
-    borderWidth: 1,
-    borderColor: colors.glassBorder,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  pressed: {
-    opacity: 0.72,
-  },
-  titleBlock: {
-    flex: 1,
-    gap: 2,
-  },
-  title: {
-    color: colors.textPrimary,
-    fontSize: 22,
-    fontWeight: "700",
-    letterSpacing: -0.3,
-  },
-  subtitle: {
-    color: colors.textSecondary,
-    fontSize: 13,
-  },
-  rightSlot: {
-    flexShrink: 0,
-  },
-});

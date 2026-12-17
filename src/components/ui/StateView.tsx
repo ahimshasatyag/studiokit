@@ -1,7 +1,7 @@
 import React from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { Text, View } from "react-native";
 import { AlertCircle, Inbox } from "lucide-react-native";
-import { colors, radius, spacing } from "@/theme/colors";
+import { colors, radius } from "@/theme/colors";
 import { GlassButton } from "./GlassButton";
 import { ShimmerSkeleton } from "./ShimmerSkeleton";
 
@@ -11,6 +11,7 @@ export interface StateViewProps {
   description?: string;
   actionLabel?: string;
   onAction?: () => void;
+  className?: string;
 }
 
 export function StateView({
@@ -19,11 +20,14 @@ export function StateView({
   description,
   actionLabel,
   onAction,
+  className = "",
 }: StateViewProps) {
   if (mode === "loading") {
     return (
-      <View style={styles.loadingWrap}>
-        <Text style={styles.loadingHint}>{title ?? "Memuat data StudioKit..."}</Text>
+      <View className={`gap-3 py-2 ${className}`}>
+        <Text className="text-surface/[0.68] text-[13px]">
+          {title ?? "Memuat data StudioKit..."}
+        </Text>
         <ShimmerSkeleton height={92} borderRadius={radius.lg} />
         <ShimmerSkeleton height={92} borderRadius={radius.lg} />
         <ShimmerSkeleton height={92} borderRadius={radius.lg} />
@@ -34,12 +38,13 @@ export function StateView({
   const isError = mode === "error";
 
   return (
-    <View style={styles.card}>
+    <View
+      className={`bg-surface/[0.07] border border-surface/[0.14] rounded-2xl p-6 items-center gap-2 ${className}`}
+    >
       <View
-        style={[
-          styles.iconBox,
-          isError ? styles.iconBoxError : styles.iconBoxEmpty,
-        ]}
+        className={`w-11 h-11 rounded-[14px] items-center justify-center mb-1 ${
+          isError ? "bg-danger/[0.16]" : "bg-surface/[0.11]"
+        }`}
       >
         {isError ? (
           <AlertCircle size={22} color={colors.danger} strokeWidth={1.8} />
@@ -47,12 +52,19 @@ export function StateView({
           <Inbox size={22} color={colors.textSecondary} strokeWidth={1.8} />
         )}
       </View>
-      <Text style={styles.title}>
+
+      <Text className="text-surface text-[16px] font-semibold text-center">
         {title ?? (isError ? "Gagal memuat data" : "Belum ada data")}
       </Text>
-      {description ? <Text style={styles.description}>{description}</Text> : null}
+
+      {description ? (
+        <Text className="text-surface/[0.68] text-[13.5px] leading-5 text-center max-w-[300px]">
+          {description}
+        </Text>
+      ) : null}
+
       {actionLabel && onAction ? (
-        <View style={styles.actionWrap}>
+        <View className="mt-2">
           <GlassButton
             label={actionLabel}
             onPress={onAction}
@@ -64,53 +76,3 @@ export function StateView({
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  loadingWrap: {
-    gap: spacing.md,
-    paddingVertical: spacing.sm,
-  },
-  loadingHint: {
-    color: colors.textSecondary,
-    fontSize: 13,
-  },
-  card: {
-    backgroundColor: colors.glassFill,
-    borderWidth: 1,
-    borderColor: colors.glassBorder,
-    borderRadius: radius.lg,
-    padding: spacing.xxl,
-    alignItems: "center",
-    gap: spacing.sm,
-  },
-  iconBox: {
-    width: 44,
-    height: 44,
-    borderRadius: radius.md,
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 4,
-  },
-  iconBoxEmpty: {
-    backgroundColor: colors.glassFillElevated,
-  },
-  iconBoxError: {
-    backgroundColor: colors.dangerTint,
-  },
-  title: {
-    color: colors.textPrimary,
-    fontSize: 16,
-    fontWeight: "600",
-    textAlign: "center",
-  },
-  description: {
-    color: colors.textSecondary,
-    fontSize: 13.5,
-    lineHeight: 20,
-    textAlign: "center",
-    maxWidth: 300,
-  },
-  actionWrap: {
-    marginTop: spacing.sm,
-  },
-});

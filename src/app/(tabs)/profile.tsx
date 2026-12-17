@@ -19,6 +19,7 @@ import { colors, radius, spacing } from "@/theme/colors";
 import { useAuth } from "@/hooks/useAuth";
 import { useOfflineQueue } from "@/hooks/useOfflineQueue";
 import { useHaptics } from "@/hooks/useHaptics";
+import { useTabBarCollapse } from "@/hooks/useTabBarCollapse";
 import { useStudioStore } from "@/store/useStudioStore";
 import {
   formatIDR,
@@ -38,6 +39,7 @@ export default function ProfileScreen() {
   const { user, isOwner, isDemoMode, canManageInventory, switchDemoRole, logout } = useAuth();
   const { queue, pendingCount, simulatedOffline, setSimulatedOffline, syncOfflineQueue } =
     useOfflineQueue();
+  const { onTabBarScroll } = useTabBarCollapse();
 
   const profiles = useStudioStore((s) => s.profiles);
   const getAdminActiveExposure = useStudioStore((s) => s.getAdminActiveExposure);
@@ -81,6 +83,8 @@ export default function ProfileScreen() {
       style={styles.root}
       contentContainerStyle={styles.content}
       showsVerticalScrollIndicator={false}
+      onScroll={onTabBarScroll}
+      scrollEventThrottle={16}
     >
       <ScreenHeader title="Profil & Pengaturan" subtitle="Hak akses, penjaminan, dan sinkronisasi offline" />
 

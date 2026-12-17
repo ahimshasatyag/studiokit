@@ -1,6 +1,5 @@
 import React from "react";
-import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
-import { colors, radius } from "@/theme/colors";
+import { Text, View, type StyleProp, type ViewStyle } from "react-native";
 
 export type BadgeTone = "neutral" | "accent" | "success" | "warning" | "danger";
 
@@ -8,42 +7,38 @@ export interface StatusBadgeProps {
   label: string;
   tone?: BadgeTone;
   showDot?: boolean;
+  className?: string;
   style?: StyleProp<ViewStyle>;
 }
 
-const toneMap: Record<
+const TONE_CLASSES: Record<
   BadgeTone,
-  { bg: string; border: string; text: string; dot: string }
+  { container: string; text: string; dot: string }
 > = {
   neutral: {
-    bg: colors.glassFill,
-    border: colors.glassBorder,
-    text: colors.textPrimary,
-    dot: colors.textSecondary,
+    container: "bg-surface/[0.07] border-surface/[0.14]",
+    text: "text-surface",
+    dot: "bg-surface/[0.68]",
   },
   accent: {
-    bg: colors.accentTint,
-    border: colors.accentBorder,
-    text: colors.accentSoft,
-    dot: colors.accent,
+    container: "bg-accent/[0.16] border-accentSoft/[0.42]",
+    text: "text-accentSoft",
+    dot: "bg-accent",
   },
   success: {
-    bg: colors.successTint,
-    border: colors.successBorder,
-    text: colors.success,
-    dot: colors.success,
+    container: "bg-success/[0.14] border-success/[0.32]",
+    text: "text-success",
+    dot: "bg-success",
   },
   warning: {
-    bg: colors.warningTint,
-    border: colors.warningBorder,
-    text: colors.accentSoft,
-    dot: colors.accentSoft,
+    container: "bg-accentSoft/[0.16] border-accentSoft/[0.36]",
+    text: "text-accentSoft",
+    dot: "bg-accentSoft",
   },
   danger: {
-    bg: colors.dangerTint,
-    border: colors.dangerBorder,
-    text: colors.danger,
-    dot: colors.danger,
+    container: "bg-danger/[0.16] border-danger/[0.36]",
+    text: "text-danger",
+    dot: "bg-danger",
   },
 };
 
@@ -51,48 +46,32 @@ export function StatusBadge({
   label,
   tone = "neutral",
   showDot = false,
+  className = "",
   style,
 }: StatusBadgeProps) {
-  const palette = toneMap[tone];
+  const palette = TONE_CLASSES[tone];
 
   return (
     <View
-      style={[
-        styles.badge,
-        { backgroundColor: palette.bg, borderColor: palette.border },
-        style,
-      ]}
+      className={[
+        "flex-row items-center self-start gap-1.5 px-2.5 py-[5px] rounded-lg border",
+        palette.container,
+        className,
+      ]
+        .filter(Boolean)
+        .join(" ")}
+      style={style}
       accessibilityLabel={label}
     >
       {showDot ? (
-        <View style={[styles.dot, { backgroundColor: palette.dot }]} />
+        <View className={`w-1.5 h-1.5 rounded-full ${palette.dot}`} />
       ) : null}
-      <Text style={[styles.text, { color: palette.text }]} numberOfLines={1}>
+      <Text
+        className={`text-[12px] font-semibold tracking-[0.1px] ${palette.text}`}
+        numberOfLines={1}
+      >
         {label}
       </Text>
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  badge: {
-    flexDirection: "row",
-    alignItems: "center",
-    alignSelf: "flex-start",
-    gap: 6,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: radius.sm,
-    borderWidth: 1,
-  },
-  dot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-  },
-  text: {
-    fontSize: 12,
-    fontWeight: "600",
-    letterSpacing: 0.1,
-  },
-});

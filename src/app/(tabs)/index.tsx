@@ -16,6 +16,7 @@ import { colors, radius, spacing } from "@/theme/colors";
 import { motion } from "@/theme/motion";
 import { useAuth } from "@/hooks/useAuth";
 import { useOfflineQueue } from "@/hooks/useOfflineQueue";
+import { useTabBarCollapse } from "@/hooks/useTabBarCollapse";
 import { useStudioStore } from "@/store/useStudioStore";
 import {
   formatIDR,
@@ -42,6 +43,7 @@ export default function DashboardScreen() {
   const reducedMotion = useReducedMotion();
   const { user, isDemoMode, canManageInventory, canVerifyGuarantees } = useAuth();
   const { pendingCount, simulatedOffline } = useOfflineQueue();
+  const { onTabBarScroll } = useTabBarCollapse();
 
   const bookings = useStudioStore((s) => s.bookings);
   const units = useStudioStore((s) => s.units);
@@ -114,6 +116,8 @@ export default function DashboardScreen() {
   return (
     <ScrollView
       style={styles.root}
+      onScroll={onTabBarScroll}
+      scrollEventThrottle={16}
       contentContainerStyle={[
         styles.content,
         {

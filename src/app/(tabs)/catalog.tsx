@@ -12,6 +12,7 @@ import { Image } from "expo-image";
 import { Camera, Plus, Search, X } from "lucide-react-native";
 import { colors, radius, spacing } from "@/theme/colors";
 import { useAuth } from "@/hooks/useAuth";
+import { useTabBarCollapse } from "@/hooks/useTabBarCollapse";
 import { useStudioStore } from "@/store/useStudioStore";
 import { formatIDR } from "@/lib/format";
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
@@ -23,6 +24,7 @@ import type { Equipment } from "@/types/database";
 
 export default function CatalogScreen() {
   const { canManageInventory } = useAuth();
+  const { onTabBarScroll } = useTabBarCollapse();
   const categories = useStudioStore((s) => s.categories);
   const equipments = useStudioStore((s) => s.equipments);
   const units = useStudioStore((s) => s.units);
@@ -177,6 +179,8 @@ export default function CatalogScreen() {
         data={filtered}
         keyExtractor={(item) => item.id}
         renderItem={renderItem}
+        onScroll={onTabBarScroll}
+        scrollEventThrottle={16}
         contentContainerStyle={styles.listContent}
         ItemSeparatorComponent={() => <View style={styles.sep} />}
         ListEmptyComponent={

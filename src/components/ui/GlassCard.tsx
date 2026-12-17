@@ -14,7 +14,7 @@ import Animated, {
   useSharedValue,
   withSpring,
 } from "react-native-reanimated";
-import { colors, radius, spacing } from "@/theme/colors";
+import { colors, radius } from "@/theme/colors";
 import { motion } from "@/theme/motion";
 import { useHaptics } from "@/hooks/useHaptics";
 
@@ -23,6 +23,8 @@ export interface GlassCardProps {
   variant?: "matte" | "glass" | "elevated";
   onPress?: () => void;
   disabled?: boolean;
+  className?: string;
+  contentClassName?: string;
   style?: StyleProp<ViewStyle>;
   contentStyle?: StyleProp<ViewStyle>;
   accessibilityLabel?: string;
@@ -32,11 +34,25 @@ export interface GlassCardProps {
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
+const RADIUS_CLASS: Record<"md" | "lg" | "xl", string> = {
+  md: "rounded-[14px]",
+  lg: "rounded-2xl",
+  xl: "rounded-3xl",
+};
+
+const BG_CLASS: Record<"matte" | "glass" | "elevated", string> = {
+  matte: "bg-surface/[0.07]",
+  glass: "bg-surface/[0.09]",
+  elevated: "bg-surface/[0.11]",
+};
+
 export function GlassCard({
   children,
   variant = "matte",
   onPress,
   disabled = false,
+  className = "",
+  contentClassName = "",
   style,
   contentStyle,
   accessibilityLabel,
@@ -54,13 +70,16 @@ export function GlassCard({
       pressed.value > 0.5 ? colors.accentBorder : colors.glassBorder,
   }));
 
-  const borderRadius = radius[radiusSize];
-  const bgStyle =
-    variant === "elevated"
-      ? styles.elevatedBg
-      : variant === "glass"
-        ? styles.glassBg
-        : styles.matteBg;
+  const borderRadiusValue = radius[radiusSize];
+  const cardClasses = [
+    "border border-surface/[0.14] overflow-hidden",
+    BG_CLASS[variant],
+    RADIUS_CLASS[radiusSize],
+    disabled ? "opacity-45" : "",
+    className,
+  ]
+    .filter(Boolean)
+    .join(" ");
 
   const innerContent = (
     <>
@@ -68,17 +87,20 @@ export function GlassCard({
         <BlurView
           intensity={28}
           tint="dark"
-          style={[StyleSheet.absoluteFill, { borderRadius }]}
+          style={[StyleSheet.absoluteFill, { borderRadius: borderRadiusValue }]}
         />
       ) : null}
-      <View style={[styles.content, contentStyle]}>{children}</View>
+      <View className={`p-4 ${contentClassName}`} style={contentStyle}>
+        {children}
+      </View>
     </>
   );
 
   if (!onPress) {
     return (
       <View
-        style={[styles.card, bgStyle, { borderRadius }, style]}
+        className={cardClasses}
+        style={style}
         accessibilityLabel={accessibilityLabel}
       >
         {innerContent}
@@ -107,39 +129,10 @@ export function GlassCard({
         }
       }}
       onPress={onPress}
-      style={[
-        styles.card,
-        bgStyle,
-        { borderRadius },
-        disabled && styles.disabled,
-        animatedStyle,
-        style,
-      ]}
+      className={cardClasses}
+      style={[animatedStyle, style]}
     >
       {innerContent}
     </AnimatedPressable>
   );
 }
-
-const styles = StyleSheet.create({
-  card: {
-    borderWidth: 1,
-    borderColor: colors.glassBorder,
-    overflow: "hidden",
-  },
-  matteBg: {
-    backgroundColor: colors.glassFill,
-  },
-  glassBg: {
-    backgroundColor: "rgba(224, 224, 224, 0.09)",
-  },
-  elevatedBg: {
-    backgroundColor: colors.glassFillElevated,
-  },
-  content: {
-    padding: spacing.lg,
-  },
-  disabled: {
-    opacity: 0.45,
-  },
-});

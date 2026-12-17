@@ -21,6 +21,7 @@ import { Camera, QrCode, Search } from "lucide-react-native";
 import { colors, radius, spacing } from "@/theme/colors";
 import { motion } from "@/theme/motion";
 import { useHaptics } from "@/hooks/useHaptics";
+import { useTabBarCollapse } from "@/hooks/useTabBarCollapse";
 import { useStudioStore } from "@/store/useStudioStore";
 import { equipmentService } from "@/services/equipmentService";
 import { getUnitStatusLabel } from "@/lib/format";
@@ -35,6 +36,7 @@ const RETICLE_HEIGHT = 200;
 export default function ScanScreen() {
   const haptics = useHaptics();
   const reducedMotion = useReducedMotion();
+  const { onTabBarScroll } = useTabBarCollapse();
   const [permission, requestPermission] = useCameraPermissions();
   const units = useStudioStore((s) => s.units);
   const equipments = useStudioStore((s) => s.equipments);
@@ -88,6 +90,8 @@ export default function ScanScreen() {
       style={styles.root}
       contentContainerStyle={styles.content}
       keyboardShouldPersistTaps="handled"
+      onScroll={onTabBarScroll}
+      scrollEventThrottle={16}
     >
       <ScreenHeader
         title="Scan QR Unit"

@@ -1,6 +1,5 @@
 import React, { useState } from "react";
 import {
-  StyleSheet,
   Text,
   TextInput,
   View,
@@ -8,7 +7,7 @@ import {
   type TextInputProps,
   type ViewStyle,
 } from "react-native";
-import { colors, radius, spacing } from "@/theme/colors";
+import { colors } from "@/theme/colors";
 
 export interface GlassInputProps extends TextInputProps {
   label?: string;
@@ -16,6 +15,8 @@ export interface GlassInputProps extends TextInputProps {
   error?: string;
   leftIcon?: React.ReactNode;
   rightSlot?: React.ReactNode;
+  className?: string;
+  containerClassName?: string;
   containerStyle?: StyleProp<ViewStyle>;
 }
 
@@ -25,6 +26,8 @@ export function GlassInput({
   error,
   leftIcon,
   rightSlot,
+  className = "",
+  containerClassName = "",
   containerStyle,
   style,
   onFocus,
@@ -33,23 +36,28 @@ export function GlassInput({
 }: GlassInputProps) {
   const [focused, setFocused] = useState(false);
 
-  const borderColor = error
-    ? colors.dangerBorder
+  const borderClass = error
+    ? "border-danger/[0.36]"
     : focused
-      ? colors.accentBorder
-      : colors.glassBorder;
+      ? "border-accentSoft/[0.42]"
+      : "border-surface/[0.14]";
 
   return (
-    <View style={[styles.wrap, containerStyle]}>
-      {label ? <Text style={styles.label}>{label}</Text> : null}
+    <View className={`gap-1.5 ${containerClassName}`} style={containerStyle}>
+      {label ? (
+        <Text className="text-[13px] font-medium text-surface/[0.68]">
+          {label}
+        </Text>
+      ) : null}
+
       <View
-        style={[
-          styles.inputRow,
-          { borderColor },
-          rest.multiline && styles.multilineRow,
-        ]}
+        className={[
+          "min-h-[48px] flex-row bg-surface/[0.07] border rounded-[14px] px-3",
+          rest.multiline ? "items-start py-2" : "items-center",
+          borderClass,
+        ].join(" ")}
       >
-        {leftIcon ? <View style={styles.leftIcon}>{leftIcon}</View> : null}
+        {leftIcon ? <View className="mr-2">{leftIcon}</View> : null}
         <TextInput
           placeholderTextColor={colors.textMuted}
           selectionColor={colors.accentSoft}
@@ -63,71 +71,32 @@ export function GlassInput({
             setFocused(false);
             onBlur?.(e);
           }}
+          className={[
+            "flex-1 text-surface text-[15px] py-2",
+            rest.multiline ? "min-h-[84px]" : "",
+            className,
+          ]
+            .filter(Boolean)
+            .join(" ")}
           style={[
-            styles.input,
-            rest.multiline && styles.multilineInput,
+            rest.multiline ? { textAlignVertical: "top" } : undefined,
             style,
           ]}
           {...rest}
         />
-        {rightSlot ? <View style={styles.rightSlot}>{rightSlot}</View> : null}
+        {rightSlot ? <View className="ml-2">{rightSlot}</View> : null}
       </View>
+
       {error ? (
-        <Text style={styles.errorText} accessibilityRole="alert">
+        <Text
+          className="text-danger text-[12px] font-medium"
+          accessibilityRole="alert"
+        >
           {error}
         </Text>
       ) : hint ? (
-        <Text style={styles.hintText}>{hint}</Text>
+        <Text className="text-surface/[0.48] text-[12px]">{hint}</Text>
       ) : null}
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  wrap: {
-    gap: 6,
-  },
-  label: {
-    color: colors.textSecondary,
-    fontSize: 13,
-    fontWeight: "500",
-  },
-  inputRow: {
-    minHeight: 48,
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: colors.glassFill,
-    borderWidth: 1,
-    borderRadius: radius.md,
-    paddingHorizontal: spacing.md,
-  },
-  multilineRow: {
-    alignItems: "flex-start",
-    paddingVertical: spacing.sm,
-  },
-  leftIcon: {
-    marginRight: spacing.sm,
-  },
-  rightSlot: {
-    marginLeft: spacing.sm,
-  },
-  input: {
-    flex: 1,
-    color: colors.textPrimary,
-    fontSize: 15,
-    paddingVertical: spacing.sm,
-  },
-  multilineInput: {
-    minHeight: 84,
-    textAlignVertical: "top",
-  },
-  hintText: {
-    color: colors.textMuted,
-    fontSize: 12,
-  },
-  errorText: {
-    color: colors.danger,
-    fontSize: 12,
-    fontWeight: "500",
-  },
-});
