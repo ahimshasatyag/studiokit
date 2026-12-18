@@ -3,14 +3,15 @@ import {
   FlatList,
   Pressable,
   ScrollView,
-  StyleSheet,
   Text,
   View,
 } from "react-native";
 import { router } from "expo-router";
 import { Calendar, Plus } from "lucide-react-native";
-import { colors, radius, spacing } from "@/theme/colors";
+import { colors } from "@/theme/colors";
 import { useAuth } from "@/hooks/useAuth";
+import { useFocusSkeleton } from "@/hooks/useFocusSkeleton";
+import { useHaptics } from "@/hooks/useHaptics";
 import { useTabBarCollapse } from "@/hooks/useTabBarCollapse";
 import { useStudioStore } from "@/store/useStudioStore";
 import {
@@ -21,8 +22,9 @@ import {
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { StatusBadge, type BadgeTone } from "@/components/ui/StatusBadge";
-import { StateView } from "@/components/ui/StateView";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { GuaranteeBadge } from "@/components/guarantee/GuaranteeBadge";
+import { ListScreenSkeleton } from "@/components/ui/ScreenSkeletons";
 import type { Booking, BookingStatus } from "@/types/database";
 
 const STATUS_FILTERS: { id: "all" | BookingStatus; label: string }[] = [
@@ -50,7 +52,9 @@ function getBookingTone(status: BookingStatus): BadgeTone {
 }
 
 export default function BookingsScreen() {
+  const haptics = useHaptics();
   const { user } = useAuth();
+  const showSkeleton = useFocusSkeleton();
   const { onTabBarScroll } = useTabBarCollapse();
   const bookings = useStudioStore((s) => s.bookings);
   const equipments = useStudioStore((s) => s.equipments);
@@ -68,7 +72,7 @@ export default function BookingsScreen() {
     return roleScoped.filter((b) => b.status === filter);
   }, [bookings, filter, user]);
 
-  if (!user) return null;
+  if (showSkeleton || !user) return <ListScreenSkeleton showSearch={false} />;
 
   const renderItem = ({ item }: { item: Booking }) => {
     const first = item.items[0];
@@ -80,13 +84,18 @@ export default function BookingsScreen() {
         onPress={() => router.push(`/booking/${item.id}`)}
         accessibilityLabel={`Detail booking ${item.booking_code}`}
       >
-        <View style={styles.topRow}>
-          <View style={styles.flex1}>
-            <Text style={styles.code}>{item.booking_code}</Text>
-            <Text style={styles.title} numberOfLines={1}>
+        <View className="flex-row items-start justify-between gap-2">
+          <View className="flex-1">
+            <Text className="text-surface/[0.68] text-[12px] font-semibold">
+              {item.booking_code}
+            </Text>
+            <Text
+              className="text-surface text-[16px] font-semibold mt-0.5"
+              numberOfLines={1}
+            >
               {eq?.name ?? "Unit Produksi"}
             </Text>
-            <Text style={styles.sub}>
+            <Text className="text-surface/[0.48] text-[12.5px] mt-0.5">
               {item.renter_name} · {unit?.serial_number ?? "-"}
             </Text>
           </View>
@@ -97,33 +106,42 @@ export default function BookingsScreen() {
           />
         </View>
 
-        <View style={styles.dateRow}>
+        <View className="flex-row items-center gap-1.5 mt-3">
           <Calendar size={14} color={colors.textSecondary} strokeWidth={1.8} />
-          <Text style={styles.dateText}>
+          <Text className="text-surface/[0.68] text-[13px]">
             {formatShortDate(item.start_at)} s.d. {formatShortDate(item.end_at)}
           </Text>
         </View>
 
-        <View style={styles.footerRow}>
-          <GuaranteeBadge guarantee={item.guarantee} viewerRole={user.role} compact />
-          <Text style={styles.totalText}>{formatIDR(item.total_price)}</Text>
+        <View className="flex-row items-center justify-between mt-3 pt-3 border-t border-surface/[0.14]">
+          <GuaranteeBadge
+            guarantee={item.guarantee}
+            viewerRole={user.role}
+            compact
+          />
+          <Text className="text-surface text-[15px] font-bold">
+            {formatIDR(item.total_price)}
+          </Text>
         </View>
       </GlassCard>
     );
   };
 
   return (
-    <View style={styles.root}>
+    <View className="flex-1 bg-base">
       <ScreenHeader
         title="Daftar Sewa"
         subtitle={`${filtered.length} transaksi sesuai hak akses`}
         rightSlot={
           user.role !== "staff_qc" ? (
             <Pressable
-              onPress={() => router.push("/booking/create")}
+              onPress={() => {
+                haptics.light();
+                router.push("/booking/create");
+              }}
               accessibilityRole="button"
               accessibilityLabel="Buat pengajuan sewa baru"
-              style={({ pressed }) => [styles.addBtn, pressed && styles.pressed]}
+              className="w-11 h-11 rounded-[14px] bg-accent items-center justify-center active:opacity-80"
             >
               <Plus size={20} color={colors.accentInk} strokeWidth={2.2} />
             </Pressable>
@@ -131,29 +149,44 @@ export default function BookingsScreen() {
         }
       />
 
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        style={styles.filterWrap}
-        contentContainerStyle={styles.filterContent}
-      >
-        {STATUS_FILTERS.map((tab) => {
-          const active = filter === tab.id;
-          return (
-            <Pressable
-              key={tab.id}
-              onPress={() => setFilter(tab.id)}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: active }}
-              style={[styles.chip, active && styles.chipActive]}
-            >
-              <Text style={[styles.chipText, active && styles.chipTextActive]}>
-                {tab.label}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </ScrollView>
+      <View className="mb-3">
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={{ paddingHorizontal: 20, gap: 8 }}
+        >
+          {STATUS_FILTERS.map((tab) => {
+            const active = filter === tab.id;
+            return (
+              <Pressable
+                key={tab.id}
+                onPress={() => {
+                  haptics.light();
+                  setFilter(tab.id);
+                }}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: active }}
+                className={[
+                  "min-h-[38px] px-4 rounded-[14px] border justify-center active:opacity-75",
+                  active
+                    ? "bg-accent/[0.16] border-accentSoft/[0.42]"
+                    : "bg-surface/[0.07] border-surface/[0.14]",
+                ].join(" ")}
+              >
+                <Text
+                  className={
+                    active
+                      ? "text-accentSoft text-[13px] font-semibold"
+                      : "text-surface/[0.68] text-[13px] font-semibold"
+                  }
+                >
+                  {tab.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+      </View>
 
       <FlatList
         data={filtered}
@@ -161,14 +194,16 @@ export default function BookingsScreen() {
         renderItem={renderItem}
         onScroll={onTabBarScroll}
         scrollEventThrottle={16}
-        contentContainerStyle={styles.listContent}
-        ItemSeparatorComponent={() => <View style={styles.sep} />}
+        contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 120 }}
+        ItemSeparatorComponent={() => <View className="h-3" />}
         ListEmptyComponent={
-          <StateView
-            mode="empty"
+          <EmptyState
+            preset="bookings"
             title="Belum ada transaksi di status ini"
             description="Ajukan sewa baru dari katalog atau ubah filter status untuk melihat riwayat lainnya."
-            actionLabel={user.role !== "staff_qc" ? "Ajukan Sewa Baru" : "Tampilkan Semua"}
+            actionLabel={
+              user.role !== "staff_qc" ? "Ajukan Sewa Baru" : "Tampilkan Semua"
+            }
             onAction={() => {
               if (user.role !== "staff_qc") {
                 router.push("/booking/create");
@@ -182,106 +217,3 @@ export default function BookingsScreen() {
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-    backgroundColor: colors.base,
-  },
-  addBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: radius.md,
-    backgroundColor: colors.accent,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  pressed: {
-    opacity: 0.78,
-  },
-  filterWrap: {
-    flexGrow: 0,
-    marginBottom: spacing.md,
-  },
-  filterContent: {
-    paddingHorizontal: spacing.xl,
-    gap: spacing.sm,
-  },
-  chip: {
-    minHeight: 38,
-    paddingHorizontal: spacing.lg,
-    borderRadius: radius.md,
-    backgroundColor: colors.glassFill,
-    borderWidth: 1,
-    borderColor: colors.glassBorder,
-    justifyContent: "center",
-  },
-  chipActive: {
-    backgroundColor: colors.accentTint,
-    borderColor: colors.accentBorder,
-  },
-  chipText: {
-    color: colors.textSecondary,
-    fontSize: 13,
-    fontWeight: "600",
-  },
-  chipTextActive: {
-    color: colors.accentSoft,
-  },
-  listContent: {
-    paddingHorizontal: spacing.xl,
-    paddingBottom: 120,
-  },
-  sep: {
-    height: spacing.md,
-  },
-  topRow: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    justifyContent: "space-between",
-    gap: spacing.sm,
-  },
-  flex1: {
-    flex: 1,
-  },
-  code: {
-    color: colors.textSecondary,
-    fontSize: 12,
-    fontWeight: "600",
-  },
-  title: {
-    color: colors.textPrimary,
-    fontSize: 16,
-    fontWeight: "600",
-    marginTop: 2,
-  },
-  sub: {
-    color: colors.textMuted,
-    fontSize: 12.5,
-    marginTop: 2,
-  },
-  dateRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    marginTop: spacing.md,
-  },
-  dateText: {
-    color: colors.textSecondary,
-    fontSize: 13,
-  },
-  footerRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    marginTop: spacing.md,
-    paddingTop: spacing.md,
-    borderTopWidth: 1,
-    borderTopColor: colors.glassBorder,
-  },
-  totalText: {
-    color: colors.textPrimary,
-    fontSize: 15,
-    fontWeight: "700",
-  },
-});

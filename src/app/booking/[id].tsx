@@ -1,7 +1,25 @@
-import React, { useState } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
-import { router, useLocalSearchParams } from "expo-router";
+import { GuaranteeBadge } from "@/components/guarantee/GuaranteeBadge";
+import { BeforeAfterSlider } from "@/components/qc/BeforeAfterSlider";
+import { DetailCardSkeleton } from "@/components/ui/ScreenSkeletons";
+import { GlassButton } from "@/components/ui/GlassButton";
+import { GlassCard } from "@/components/ui/GlassCard";
+import { GlassInput } from "@/components/ui/GlassInput";
+import { ScreenHeader } from "@/components/ui/ScreenHeader";
+import { StateView } from "@/components/ui/StateView";
+import { StatusBadge } from "@/components/ui/StatusBadge";
+import { useAuth } from "@/hooks/useAuth";
+import { useFocusSkeleton } from "@/hooks/useFocusSkeleton";
+import { useHaptics } from "@/hooks/useHaptics";
+import {
+  formatDateTime,
+  formatIDR,
+  formatShortDate,
+  getBookingStatusLabel,
+} from "@/lib/format";
+import { useStudioStore } from "@/store/useStudioStore";
+import { colors, radius, spacing } from "@/theme/colors";
 import * as ImagePicker from "expo-image-picker";
+import { router, useLocalSearchParams } from "expo-router";
 import {
   CheckCircle2,
   ClipboardCheck,
@@ -10,29 +28,14 @@ import {
   ShieldCheck,
   XCircle,
 } from "lucide-react-native";
-import { colors, radius, spacing } from "@/theme/colors";
-import { useAuth } from "@/hooks/useAuth";
-import { useHaptics } from "@/hooks/useHaptics";
-import { useStudioStore } from "@/store/useStudioStore";
-import {
-  formatDateTime,
-  formatIDR,
-  formatShortDate,
-  getBookingStatusLabel,
-} from "@/lib/format";
-import { ScreenHeader } from "@/components/ui/ScreenHeader";
-import { GlassCard } from "@/components/ui/GlassCard";
-import { GlassButton } from "@/components/ui/GlassButton";
-import { GlassInput } from "@/components/ui/GlassInput";
-import { StatusBadge } from "@/components/ui/StatusBadge";
-import { StateView } from "@/components/ui/StateView";
-import { GuaranteeBadge } from "@/components/guarantee/GuaranteeBadge";
-import { BeforeAfterSlider } from "@/components/qc/BeforeAfterSlider";
+import { useState } from "react";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
 
 export default function BookingDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const haptics = useHaptics();
   const { user, canVerifyGuarantees, canInspectQc } = useAuth();
+  const showSkeleton = useFocusSkeleton();
 
   const bookings = useStudioStore((s) => s.bookings);
   const equipments = useStudioStore((s) => s.equipments);
@@ -47,6 +50,8 @@ export default function BookingDetailScreen() {
   const [feedback, setFeedback] = useState<{ type: "ok" | "err"; text: string } | null>(null);
 
   const booking = bookings.find((b) => b.id === id);
+
+  if (showSkeleton) return <DetailCardSkeleton />;
 
   if (!booking || !user) {
     return (
@@ -255,7 +260,7 @@ export default function BookingDetailScreen() {
                 <View style={styles.warnBox}>
                   <Lock size={16} color={colors.accentSoft} strokeWidth={1.9} />
                   <Text style={styles.lockText}>
-                    Check-out terkunci sebelum status jaminan menjadi Terverifikasi.
+                    Check-out terkunci sebel1um status jaminan menjadi Terverifikasi.
                   </Text>
                 </View>
               ) : null}

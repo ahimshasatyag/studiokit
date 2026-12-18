@@ -1,72 +1,225 @@
-import React, { useEffect } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { Dimensions, StyleSheet, View } from "react-native";
 import { router } from "expo-router";
+import { Image } from "expo-image";
+import * as SplashScreen from "expo-splash-screen";
+import { useVideoPlayer, VideoView } from "expo-video";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Animated, {
+  runOnJS,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
   withSpring,
   withTiming,
 } from "react-native-reanimated";
-import { Aperture } from "lucide-react-native";
-import { colors, radius, spacing } from "@/theme/colors";
-import { motion } from "@/theme/motion";
+import { colors, spacing } from "@/theme/colors";
 import { useStudioStore } from "@/store/useStudioStore";
 
+const SPLASH_VIDEO = require("../../../assets/images/studiokit.mp4");
+const LOGO_WHITE = require("../../../assets/images/studiokitwhite.png");
+
+const VIDEO_WIDTH = 1280;
+const VIDEO_HEIGHT = 720;
+const LOGIN_LOGO_SIZE = 52;
+
+// Measured glyph bounds in studiokitwhite.png (2048x2048):
+// glyph is 1344x1336 (65.2% of canvas) with center at y=924 vs 1024 (-4.9% high).
+// Compensate scale & vertical center so it aligns 1:1 with the final frame of studiokit.mp4.
+const LOGO_TO_VIDEO_SCALE = 1.24;
+const LOGO_OFFSET_X_RATIO = -0.012;
+const LOGO_OFFSET_Y_RATIO = 0.049;
+
+type SplashPhase = "video" | "logo" | "morphing";
+
 export default function SplashRoute() {
+  const insets = useSafeAreaInsets();
   const hydrated = useStudioStore((s) => s.hydrated);
   const sessionUser = useStudioStore((s) => s.sessionUser);
-  const offlineCount = useStudioStore((s) => s.offlineQueue.length);
   const reducedMotion = useReducedMotion();
 
-  const opacity = useSharedValue(reducedMotion ? 1 : 0);
-  const scale = useSharedValue(reducedMotion ? 1 : 0.96);
+  const { width: screenW, height: screenH } = Dimensions.get("window");
+
+  const videoRenderW = screenW;
+  const videoRenderH = Math.round((videoRenderW * VIDEO_HEIGHT) / VIDEO_WIDTH);
+  const videoTop = (screenH - videoRenderH) / 2;
+
+  const stageSize = Math.round(videoRenderH * LOGO_TO_VIDEO_SCALE);
+  const startX =
+    (screenW - stageSize) / 2 + Math.round(stageSize * LOGO_OFFSET_X_RATIO);
+  const startY =
+    videoTop +
+    (videoRenderH - stageSize) / 2 +
+    Math.round(stageSize * LOGO_OFFSET_Y_RATIO);
+  const targetX = spacing.xl; // 20px — matches login.tsx horizontal padding
+  const targetY = Math.max(insets.top, 20) + 20; // matches login.tsx paddingTop
+
+  // Always start in "video" phase so studiokit.mp4 plays first on launch
+  const [phase, setPhase] = useState<SplashPhase>("video");
+  const navigatedRef = useRef(false);
+  const splashHiddenRef = useRef(false);
+
+  const logoOpacity = useSharedValue(1);
+  const logoX = useSharedValue(startX);
+  const logoY = useSharedValue(startY);
+  const logoSize = useSharedValue(stageSize);
+  const logoBoxBgOpacity = useSharedValue(0);
+
+  const hideNativeSplashOnce = useCallback(() => {
+    if (splashHiddenRef.current) return;
+    splashHiddenRef.current = true;
+    SplashScreen.hideAsync().catch(() => {});
+  }, []);
+
+  const player = useVideoPlayer(SPLASH_VIDEO, (instance) => {
+    instance.loop = false;
+    instance.muted = true;
+    instance.play();
+  });
+
+  // Instant hard swap (no cross-fade) from video to studiokitwhite.png
+  const revealStaticLogo = useCallback(() => {
+    hideNativeSplashOnce();
+    setPhase((prev) => (prev === "video" ? "logo" : prev));
+  }, [hideNativeSplashOnce]);
 
   useEffect(() => {
-    if (!reducedMotion) {
-      opacity.value = withTiming(1, { duration: 360, easing: motion.easingOut });
-      scale.value = withSpring(1, motion.spring);
-    }
-  }, [opacity, scale, reducedMotion]);
+    const endSub = player.addListener("playToEnd", () => {
+      revealStaticLogo();
+    });
 
-  useEffect(() => {
-    if (!hydrated) return;
-    const timer = setTimeout(() => {
-      if (sessionUser) {
-        router.replace("/(tabs)");
-      } else {
-        router.replace("/(auth)/login");
+    const statusSub = player.addListener("statusChange", ({ status }) => {
+      if (status === "readyToPlay") {
+        player.play();
+      } else if (status === "error") {
+        revealStaticLogo();
       }
-    }, 650);
-    return () => clearTimeout(timer);
-  }, [hydrated, sessionUser]);
+    });
 
-  const logoStyle = useAnimatedStyle(() => ({
-    opacity: opacity.value,
-    transform: [{ scale: scale.value }],
-  }));
+    // Safety fallback if video cannot autoplay on a device/browser
+    const fallbackTimer = setTimeout(() => {
+      revealStaticLogo();
+    }, 8000);
+
+    return () => {
+      endSub.remove();
+      statusSub.remove();
+      clearTimeout(fallbackTimer);
+    };
+  }, [player, revealStaticLogo]);
+
+  const completeNavigation = useCallback((destination: "/(tabs)" | "/(auth)/login") => {
+    if (navigatedRef.current) return;
+    navigatedRef.current = true;
+    router.replace(destination);
+  }, []);
+
+  // Trigger Shared Element Transition from matched studiokitwhite.png -> Login
+  useEffect(() => {
+    if (!hydrated || phase !== "logo") return;
+
+    const settleTimer = setTimeout(() => {
+      setPhase("morphing");
+
+      if (sessionUser) {
+        if (reducedMotion) {
+          completeNavigation("/(tabs)");
+          return;
+        }
+        logoOpacity.set(
+          withTiming(0, { duration: 220 }, (finished) => {
+            if (finished) {
+              runOnJS(completeNavigation)("/(tabs)");
+            }
+          })
+        );
+        return;
+      }
+
+      if (reducedMotion) {
+        completeNavigation("/(auth)/login");
+        return;
+      }
+
+      const springCfg = { damping: 24, stiffness: 170, mass: 0.9 };
+      logoBoxBgOpacity.set(withTiming(1, { duration: 260 }));
+      logoX.set(withSpring(targetX, springCfg));
+      logoY.set(withSpring(targetY, springCfg));
+      logoSize.set(
+        withSpring(LOGIN_LOGO_SIZE, springCfg, (finished) => {
+          if (finished) {
+            runOnJS(completeNavigation)("/(auth)/login");
+          }
+        })
+      );
+    }, 180);
+
+    return () => clearTimeout(settleTimer);
+  }, [
+    hydrated,
+    phase,
+    sessionUser,
+    reducedMotion,
+    targetX,
+    targetY,
+    logoOpacity,
+    logoBoxBgOpacity,
+    logoX,
+    logoY,
+    logoSize,
+    completeNavigation,
+  ]);
+
+  const sharedLogoBoxStyle = useAnimatedStyle(() => {
+    const progress =
+      (stageSize - logoSize.value) / Math.max(stageSize - LOGIN_LOGO_SIZE, 1);
+    const clamped = Math.min(1, Math.max(0, progress));
+
+    return {
+      opacity: logoOpacity.value,
+      left: logoX.value,
+      top: logoY.value,
+      width: logoSize.value,
+      height: logoSize.value,
+      borderRadius: 14 * clamped,
+      padding: 10 * clamped,
+      backgroundColor: `rgba(224, 224, 224, ${0.07 * logoBoxBgOpacity.value})`,
+      borderColor: `rgba(255, 147, 94, ${0.42 * logoBoxBgOpacity.value})`,
+      borderWidth: logoBoxBgOpacity.value > 0.05 ? 1 : 0,
+    };
+  });
 
   return (
     <View style={styles.container}>
-      <Animated.View style={[styles.brandBlock, logoStyle]}>
-        <View style={styles.markBox}>
-          <Aperture size={30} color={colors.accentSoft} strokeWidth={1.7} />
-        </View>
-        <Text style={styles.wordmark}>StudioKit</Text>
-        <Text style={styles.caption}>
-          Katalog Sewa, Sistem Penjamin & QC Digital
-        </Text>
+      {/* Pre-mounted underneath at exact same stageSize so swap has 0ms decode flicker */}
+      <Animated.View style={[styles.sharedLogoBox, sharedLogoBoxStyle]}>
+        <Image
+          source={LOGO_WHITE}
+          style={styles.logoImage}
+          contentFit="contain"
+          accessibilityLabel="Logo StudioKit"
+        />
       </Animated.View>
 
-      <View style={styles.footer}>
-        <Text style={styles.statusText}>
-          {!hydrated
-            ? "Memeriksa sesi dan penyimpanan lokal..."
-            : offlineCount > 0
-              ? `${offlineCount} antrean QC lokal terdeteksi`
-              : "Siap digunakan"}
-        </Text>
-      </View>
+      {/* Stage 1: Intro Video (1280x720) centered; unmounts instantly on playToEnd */}
+      {phase === "video" ? (
+        <View
+          pointerEvents="none"
+          style={[
+            styles.videoStage,
+            { left: 0, top: videoTop, width: videoRenderW, height: videoRenderH },
+          ]}
+        >
+          <VideoView
+            player={player}
+            style={styles.video}
+            contentFit="contain"
+            nativeControls={false}
+            surfaceType="textureView"
+            onFirstFrameRender={hideNativeSplashOnce}
+          />
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -75,42 +228,23 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.base,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: spacing.xxl,
   },
-  brandBlock: {
-    alignItems: "center",
-    gap: spacing.md,
-  },
-  markBox: {
-    width: 64,
-    height: 64,
-    borderRadius: radius.lg,
-    backgroundColor: colors.glassFill,
-    borderWidth: 1,
-    borderColor: colors.accentBorder,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  wordmark: {
-    color: colors.textPrimary,
-    fontSize: 30,
-    fontWeight: "700",
-    letterSpacing: -0.6,
-  },
-  caption: {
-    color: colors.textSecondary,
-    fontSize: 13.5,
-    textAlign: "center",
-  },
-  footer: {
+  videoStage: {
     position: "absolute",
-    bottom: 52,
-    alignItems: "center",
+    backgroundColor: colors.base,
   },
-  statusText: {
-    color: colors.textMuted,
-    fontSize: 12.5,
+  video: {
+    width: "100%",
+    height: "100%",
+  },
+  sharedLogoBox: {
+    position: "absolute",
+    alignItems: "center",
+    justifyContent: "center",
+    overflow: "hidden",
+  },
+  logoImage: {
+    width: "100%",
+    height: "100%",
   },
 });

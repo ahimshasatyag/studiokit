@@ -94,8 +94,11 @@ interface StudioState {
   payments: Payment[];
   maintenanceLogs: MaintenanceLog[];
   offlineQueue: OfflineQcQueueItem[];
+  readNotificationIds: string[];
 
   bootstrap: () => Promise<void>;
+  markNotificationRead: (id: string) => Promise<void>;
+  markAllNotificationsRead: (ids: string[]) => Promise<void>;
   loginWithEmail: (email: string, password: string) => Promise<ActionResult<Profile>>;
   registerAccount: (payload: {
     fullName: string;
@@ -173,6 +176,7 @@ async function persistSnapshot(state: StudioState) {
     inspections: state.inspections,
     payments: state.payments,
     maintenanceLogs: state.maintenanceLogs,
+    readNotificationIds: state.readNotificationIds,
   });
   await localStorage.setJson(STORAGE_KEY_QUEUE, state.offlineQueue);
 }
@@ -192,6 +196,7 @@ export const useStudioStore = create<StudioState>((set, get) => ({
   payments: DEMO_PAYMENTS,
   maintenanceLogs: DEMO_MAINTENANCE,
   offlineQueue: [],
+  readNotificationIds: [],
 
   bootstrap: async () => {
     const [savedState, savedQueue] = await Promise.all([
@@ -205,6 +210,7 @@ export const useStudioStore = create<StudioState>((set, get) => ({
         inspections?: QcInspection[];
         payments?: Payment[];
         maintenanceLogs?: MaintenanceLog[];
+        readNotificationIds?: string[];
       }>(STORAGE_KEY_STATE),
       localStorage.getJson<OfflineQcQueueItem[]>(STORAGE_KEY_QUEUE),
     ]);
@@ -252,7 +258,21 @@ export const useStudioStore = create<StudioState>((set, get) => ({
         ? savedState.maintenanceLogs
         : DEMO_MAINTENANCE,
       offlineQueue: savedQueue ?? [],
+      readNotificationIds: savedState?.readNotificationIds ?? [],
     });
+  },
+
+  markNotificationRead: async (id) => {
+    if (get().readNotificationIds.includes(id)) return;
+    set((s) => ({ readNotificationIds: [...s.readNotificationIds, id] }));
+    await persistSnapshot(get());
+  },
+
+  markAllNotificationsRead: async (ids) => {
+    set((s) => ({
+      readNotificationIds: Array.from(new Set([...s.readNotificationIds, ...ids])),
+    }));
+    await persistSnapshot(get());
   },
 
   loginWithEmail: async (email, password) => {

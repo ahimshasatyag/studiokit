@@ -1,14 +1,18 @@
 import React from "react";
 import { Text, View } from "react-native";
-import { AlertCircle, Inbox } from "lucide-react-native";
-import { colors, radius } from "@/theme/colors";
-import { GlassButton } from "./GlassButton";
+import { radius } from "@/theme/colors";
 import { ShimmerSkeleton } from "./ShimmerSkeleton";
+import { EmptyState, type EmptyStatePreset } from "./EmptyState";
+import { ErrorState, type ErrorStatePreset } from "./ErrorState";
 
 export interface StateViewProps {
   mode: "loading" | "empty" | "error";
   title?: string;
   description?: string;
+  errorCode?: string;
+  icon?: React.ReactNode;
+  emptyPreset?: EmptyStatePreset;
+  errorPreset?: ErrorStatePreset;
   actionLabel?: string;
   onAction?: () => void;
   className?: string;
@@ -18,6 +22,10 @@ export function StateView({
   mode,
   title,
   description,
+  errorCode,
+  icon,
+  emptyPreset = "default",
+  errorPreset = "default",
   actionLabel,
   onAction,
   className = "",
@@ -35,44 +43,30 @@ export function StateView({
     );
   }
 
-  const isError = mode === "error";
+  if (mode === "error") {
+    return (
+      <ErrorState
+        title={title}
+        description={description}
+        errorCode={errorCode}
+        preset={errorPreset}
+        icon={icon}
+        retryLabel={actionLabel ?? "Coba Lagi"}
+        onRetry={onAction}
+        className={className}
+      />
+    );
+  }
 
   return (
-    <View
-      className={`bg-surface/[0.07] border border-surface/[0.14] rounded-2xl p-6 items-center gap-2 ${className}`}
-    >
-      <View
-        className={`w-11 h-11 rounded-[14px] items-center justify-center mb-1 ${
-          isError ? "bg-danger/[0.16]" : "bg-surface/[0.11]"
-        }`}
-      >
-        {isError ? (
-          <AlertCircle size={22} color={colors.danger} strokeWidth={1.8} />
-        ) : (
-          <Inbox size={22} color={colors.textSecondary} strokeWidth={1.8} />
-        )}
-      </View>
-
-      <Text className="text-surface text-[16px] font-semibold text-center">
-        {title ?? (isError ? "Gagal memuat data" : "Belum ada data")}
-      </Text>
-
-      {description ? (
-        <Text className="text-surface/[0.68] text-[13.5px] leading-5 text-center max-w-[300px]">
-          {description}
-        </Text>
-      ) : null}
-
-      {actionLabel && onAction ? (
-        <View className="mt-2">
-          <GlassButton
-            label={actionLabel}
-            onPress={onAction}
-            variant={isError ? "accent" : "primary"}
-            compact
-          />
-        </View>
-      ) : null}
-    </View>
+    <EmptyState
+      title={title}
+      description={description}
+      preset={emptyPreset}
+      icon={icon}
+      actionLabel={actionLabel}
+      onAction={onAction}
+      className={className}
+    />
   );
 }

@@ -22,8 +22,13 @@ export default function TabsLayout() {
       >
         <Tabs.Screen name="index" options={{ title: "Beranda" }} />
         <Tabs.Screen name="catalog" options={{ title: "Katalog" }} />
+        <Tabs.Screen name="admin-catalog" options={{ title: "Katalog Admin" }} />
+        <Tabs.Screen name="inventory" options={{ title: "Inventaris" }} />
         <Tabs.Screen name="scan" options={{ title: "Scan QR" }} />
         <Tabs.Screen name="bookings" options={{ title: "Sewa" }} />
+        <Tabs.Screen name="admin-bookings" options={{ title: "Booking Admin" }} />
+        <Tabs.Screen name="qc-queue" options={{ title: "Antrean QC" }} />
+        <Tabs.Screen name="transactions" options={{ title: "Transaksi" }} />
         <Tabs.Screen name="profile" options={{ title: "Profil" }} />
       </Tabs>
     </TabBarCollapseProvider>

@@ -4,6 +4,7 @@ import { router } from "expo-router";
 import { CheckCircle2, Wrench } from "lucide-react-native";
 import { colors, spacing } from "@/theme/colors";
 import { useAuth } from "@/hooks/useAuth";
+import { useFocusSkeleton } from "@/hooks/useFocusSkeleton";
 import { useHaptics } from "@/hooks/useHaptics";
 import { useStudioStore } from "@/store/useStudioStore";
 import {
@@ -17,16 +18,20 @@ import { GlassButton } from "@/components/ui/GlassButton";
 import { GlassInput } from "@/components/ui/GlassInput";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { StateView } from "@/components/ui/StateView";
+import { ListScreenSkeleton } from "@/components/ui/ScreenSkeletons";
 
 export default function MaintenanceScreen() {
   const haptics = useHaptics();
   const { canManageInventory } = useAuth();
+  const showSkeleton = useFocusSkeleton();
   const logs = useStudioStore((s) => s.maintenanceLogs);
   const units = useStudioStore((s) => s.units);
   const equipments = useStudioStore((s) => s.equipments);
   const updateMaintenanceStatus = useStudioStore((s) => s.updateMaintenanceStatus);
 
   const [costDrafts, setCostDrafts] = useState<Record<string, string>>({});
+
+  if (showSkeleton) return <ListScreenSkeleton showBack showSearch={false} />;
 
   if (!canManageInventory) {
     return (

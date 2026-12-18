@@ -11,9 +11,10 @@ import {
 import { router, useLocalSearchParams } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
 import { Calendar } from "react-native-calendars";
-import { Check, ShieldCheck, Upload } from "lucide-react-native";
+import { Check, Minus, Plus, ShieldCheck, Upload, X } from "lucide-react-native";
 import { colors, radius, spacing } from "@/theme/colors";
 import { useHaptics } from "@/hooks/useHaptics";
+import { useFocusSkeleton } from "@/hooks/useFocusSkeleton";
 import { useStudioStore } from "@/store/useStudioStore";
 import {
   diffDaysInclusive,
@@ -26,7 +27,24 @@ import { GlassCard } from "@/components/ui/GlassCard";
 import { GlassInput } from "@/components/ui/GlassInput";
 import { GlassButton } from "@/components/ui/GlassButton";
 import { StatusBadge } from "@/components/ui/StatusBadge";
+import { FormScreenSkeleton } from "@/components/ui/ScreenSkeletons";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/GlassDialog";
 import type { GuaranteeType } from "@/types/database";
+
+const EXTRA_ACCESSORY_SUGGESTIONS = [
+  "Baterai Ekstra NP-FZ100",
+  "Kartu CFexpress 160GB",
+  "Tripod Fluid Head",
+  "Monitor Eksternal 7\"",
+  "Kabel HDMI / XLR 5m",
+];
 
 const GUARANTEE_OPTIONS: { type: GuaranteeType; hint: string }[] = [
   { type: "deposit", hint: "Transfer deposit standar yang dikembalikan saat unit kembali aman." },
@@ -48,6 +66,7 @@ export default function CreateBookingScreen() {
   const { equipmentId: initialEqId } = useLocalSearchParams<{ equipmentId?: string }>();
   const haptics = useHaptics();
 
+  const showSkeleton = useFocusSkeleton();
   const equipments = useStudioStore((s) => s.equipments);
   const units = useStudioStore((s) => s.units);
   const isUnitAvailableForRange = useStudioStore((s) => s.isUnitAvailableForRange);
@@ -77,6 +96,13 @@ export default function CreateBookingScreen() {
   const [docType, setDocType] = useState("KTP / SIM");
   const [docUri, setDocUri] = useState<string | null>(null);
   const [notes, setNotes] = useState("");
+  const [extraAccessories, setExtraAccessories] = useState<
+    { name: string; qty: number }[]
+  >([]);
+  const [accessoryDialogOpen, setAccessoryDialogOpen] = useState(false);
+  const [accessoryName, setAccessoryName] = useState("");
+  const [accessoryQty, setAccessoryQty] = useState(1);
+  const [accessoryError, setAccessoryError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -89,6 +115,8 @@ export default function CreateBookingScreen() {
   const unitAvailable = effectiveUnitId
     ? isUnitAvailableForRange(effectiveUnitId, startAt, endAt)
     : false;
+
+  if (showSkeleton) return <FormScreenSkeleton />;
 
   const handleDayPress = (dayStr: string) => {
     haptics.light();
@@ -115,12 +143,47 @@ export default function CreateBookingScreen() {
     }
   };
 
+  const handleAddExtraAccessory = () => {
+    const clean = accessoryName.trim();
+    if (!clean) {
+      setAccessoryError("Nama aksesori wajib diisi.");
+      haptics.error();
+      return;
+    }
+    setAccessoryError(null);
+    haptics.success();
+    setExtraAccessories((prev) => {
+      const idx = prev.findIndex(
+        (item) => item.name.toLowerCase() === clean.toLowerCase()
+      );
+      if (idx >= 0) {
+        return prev.map((item, i) =>
+          i === idx ? { ...item, qty: item.qty + accessoryQty } : item
+        );
+      }
+      return [...prev, { name: clean, qty: accessoryQty }];
+    });
+    setAccessoryName("");
+    setAccessoryQty(1);
+    setAccessoryDialogOpen(false);
+  };
+
   const handleSubmit = async () => {
     setError(null);
     if (!equipmentId || !effectiveUnitId) {
       setError("Pilih model alat dan unit fisik terlebih dahulu.");
       return;
     }
+    const accessorySummary =
+      extraAccessories.length > 0
+        ? `Aksesori tambahan: ${extraAccessories
+            .map((a) => `${a.name} (x${a.qty})`)
+            .join(", ")}`
+        : "";
+    const combinedNotes = [accessorySummary, notes.trim()]
+      .filter(Boolean)
+      .join(" | ");
+
     setSubmitting(true);
     const res = await createBooking({
       equipmentId,
@@ -135,7 +198,7 @@ export default function CreateBookingScreen() {
         guaranteeType === "document"
           ? docUri ?? "guarantee-docs/pending-upload.jpg"
           : undefined,
-      notes,
+      notes: combinedNotes || undefined,
     });
     setSubmitting(false);
 
@@ -162,10 +225,27 @@ export default function CreateBookingScreen() {
         contentContainerStyle={styles.scroll}
         keyboardShouldPersistTaps="handled"
       >
-        {/* 1. Equipment & Unit Selector */}
-        <GlassCard>
+        {/* Unified Single Card for Create Booking */}
+        <GlassCard variant="glass" radiusSize="xl" contentClassName="p-5 gap-5">
+          {/* 1. Equipment & Unit Selector */}
           <View style={styles.stack}>
-            <Text style={styles.sectionTitle}>1. Pilih Model & Unit Fisik</Text>
+            <View style={styles.rowBetween}>
+              <Text style={styles.sectionTitle}>1. Pilih Model & Unit Fisik</Text>
+              <GlassButton
+                label={
+                  extraAccessories.length > 0
+                    ? `Aksesori (+${extraAccessories.length})`
+                    : "Tambah Aksesori"
+                }
+                variant="accent"
+                compact
+                onPress={() => {
+                  setAccessoryError(null);
+                  setAccessoryDialogOpen(true);
+                }}
+                icon={<Plus size={15} color={colors.accentSoft} strokeWidth={2.2} />}
+              />
+            </View>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
               {equipments.map((eq) => {
                 const active = eq.id === equipmentId;
@@ -214,12 +294,43 @@ export default function CreateBookingScreen() {
                 );
               })}
             </View>
-          </View>
-        </GlassCard>
 
-        {/* 2. Date Range Calendar */}
-        <GlassCard>
-          <View style={styles.stack}>
+            {extraAccessories.length > 0 ? (
+              <View className="gap-2 pt-2 border-t border-surface/[0.12]">
+                <Text className="text-surface/[0.68] text-[12.5px] font-medium">
+                  Aksesori Tambahan Dipilih
+                </Text>
+                <View className="flex-row flex-wrap gap-2">
+                  {extraAccessories.map((acc) => (
+                    <View
+                      key={acc.name}
+                      className="flex-row items-center gap-1.5 pl-3 pr-1.5 py-1.5 rounded-xl bg-accent/[0.14] border border-accentSoft/[0.34]"
+                    >
+                      <Text className="text-surface text-[12.5px] font-medium">
+                        {acc.name} (x{acc.qty})
+                      </Text>
+                      <Pressable
+                        onPress={() => {
+                          haptics.light();
+                          setExtraAccessories((prev) =>
+                            prev.filter((item) => item.name !== acc.name)
+                          );
+                        }}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Hapus ${acc.name}`}
+                        className="w-6 h-6 items-center justify-center rounded-full"
+                      >
+                        <X size={13} color={colors.accentSoft} strokeWidth={2.2} />
+                      </Pressable>
+                    </View>
+                  ))}
+                </View>
+              </View>
+            ) : null}
+          </View>
+
+          {/* 2. Date Range Calendar */}
+          <View style={styles.sectionDivider}>
             <View style={styles.rowBetween}>
               <Text style={styles.sectionTitle}>2. Jadwal Sewa ({days} hari)</Text>
               <StatusBadge
@@ -247,11 +358,9 @@ export default function CreateBookingScreen() {
               }}
             />
           </View>
-        </GlassCard>
 
-        {/* 3. Guarantee Type Selection */}
-        <GlassCard>
-          <View style={styles.stack}>
+          {/* 3. Guarantee Type Selection */}
+          <View style={styles.sectionDivider}>
             <View style={styles.rowHeader}>
               <ShieldCheck size={17} color={colors.accentSoft} strokeWidth={1.85} />
               <Text style={styles.sectionTitle}>3. Metode Penjamin</Text>
@@ -325,11 +434,9 @@ export default function CreateBookingScreen() {
               placeholder="Lokasi syuting, kebutuhan baterai ekstra, atau catatan pengambilan"
             />
           </View>
-        </GlassCard>
 
-        {/* Summary Glass Card */}
-        <GlassCard variant="glass" radiusSize="xl">
-          <View style={styles.stack}>
+          {/* 4. Cost Estimate Summary */}
+          <View style={styles.sectionDivider}>
             <Text style={styles.sectionTitle}>Ringkasan Estimasi Biaya</Text>
             <View style={styles.rowBetween}>
               <Text style={styles.mutedText}>Sewa {days} hari</Text>
@@ -363,6 +470,120 @@ export default function CreateBookingScreen() {
           fullWidth
         />
       </ScrollView>
+
+      {/* Animate-UI Style Dialog for Adding Extra Accessories */}
+      <Dialog
+        open={accessoryDialogOpen}
+        onOpenChange={(open) => {
+          setAccessoryDialogOpen(open);
+          if (!open) setAccessoryError(null);
+        }}
+      >
+        <DialogContent from="top" showCloseButton>
+          <DialogHeader>
+            <DialogTitle>Tambah Aksesori</DialogTitle>
+            <DialogDescription>
+              Pilih aksesori tambahan atau tulis kebutuhan ekstra agar disiapkan tim QC saat serah-terima.
+            </DialogDescription>
+          </DialogHeader>
+
+          <View className="gap-3.5">
+            {/* Quick-pick accessory chips */}
+            <View className="flex-row flex-wrap gap-2">
+              {EXTRA_ACCESSORY_SUGGESTIONS.map((item) => {
+                const selected =
+                  accessoryName.trim().toLowerCase() === item.toLowerCase();
+                return (
+                  <Pressable
+                    key={item}
+                    onPress={() => {
+                      haptics.light();
+                      setAccessoryName(item);
+                      setAccessoryError(null);
+                    }}
+                    className={[
+                      "px-3 py-1.5 rounded-xl border active:opacity-75",
+                      selected
+                        ? "bg-accent/[0.18] border-accentSoft/[0.48]"
+                        : "bg-surface/[0.06] border-surface/[0.14]",
+                    ].join(" ")}
+                  >
+                    <Text
+                      className={
+                        selected
+                          ? "text-accentSoft text-[12px] font-semibold"
+                          : "text-surface/[0.78] text-[12px] font-medium"
+                      }
+                    >
+                      {item}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+
+            <GlassInput
+              label="Nama Aksesori"
+              value={accessoryName}
+              onChangeText={(v) => {
+                setAccessoryName(v);
+                if (accessoryError) setAccessoryError(null);
+              }}
+              error={accessoryError ?? undefined}
+              placeholder="Contoh: Baterai Ekstra NP-FZ100"
+            />
+
+            {/* Quantity Stepper */}
+            <View className="flex-row items-center justify-between bg-surface/[0.05] border border-surface/[0.12] rounded-[14px] px-3.5 py-2.5">
+              <Text className="text-surface/[0.75] text-[13.5px] font-medium">
+                Jumlah Unit
+              </Text>
+              <View className="flex-row items-center gap-2.5">
+                <Pressable
+                  onPress={() => {
+                    haptics.light();
+                    setAccessoryQty((q) => Math.max(1, q - 1));
+                  }}
+                  accessibilityRole="button"
+                  accessibilityLabel="Kurangi jumlah aksesori"
+                  className="w-9 h-9 rounded-xl bg-surface/[0.08] border border-surface/[0.14] items-center justify-center active:opacity-70"
+                >
+                  <Minus size={15} color={colors.textPrimary} strokeWidth={2} />
+                </Pressable>
+                <Text className="min-w-[24px] text-center text-surface text-[15px] font-bold">
+                  {accessoryQty}
+                </Text>
+                <Pressable
+                  onPress={() => {
+                    haptics.light();
+                    setAccessoryQty((q) => Math.min(10, q + 1));
+                  }}
+                  accessibilityRole="button"
+                  accessibilityLabel="Tambah jumlah aksesori"
+                  className="w-9 h-9 rounded-xl bg-surface/[0.08] border border-surface/[0.14] items-center justify-center active:opacity-70"
+                >
+                  <Plus size={15} color={colors.textPrimary} strokeWidth={2} />
+                </Pressable>
+              </View>
+            </View>
+          </View>
+
+          <DialogFooter>
+            <GlassButton
+              label="Batal"
+              variant="ghost"
+              compact
+              onPress={() => setAccessoryDialogOpen(false)}
+            />
+            <GlassButton
+              label="Tambahkan"
+              variant="primary"
+              compact
+              onPress={handleAddExtraAccessory}
+            />
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </KeyboardAvoidingView>
   );
 }
@@ -379,6 +600,12 @@ const styles = StyleSheet.create({
   },
   stack: {
     gap: spacing.md,
+  },
+  sectionDivider: {
+    gap: spacing.md,
+    paddingTop: spacing.lg,
+    borderTopWidth: 1,
+    borderTopColor: colors.glassBorder,
   },
   rowBetween: {
     flexDirection: "row",

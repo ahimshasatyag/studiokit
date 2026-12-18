@@ -14,6 +14,7 @@ import * as ImagePicker from "expo-image-picker";
 import { Camera, CloudOff, ImagePlus, Lock } from "lucide-react-native";
 import { colors, radius, spacing } from "@/theme/colors";
 import { useAuth } from "@/hooks/useAuth";
+import { useFocusSkeleton } from "@/hooks/useFocusSkeleton";
 import { useOfflineQueue } from "@/hooks/useOfflineQueue";
 import { useHaptics } from "@/hooks/useHaptics";
 import { useStudioStore } from "@/store/useStudioStore";
@@ -24,6 +25,7 @@ import { GlassInput } from "@/components/ui/GlassInput";
 import { GlassButton } from "@/components/ui/GlassButton";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { StateView } from "@/components/ui/StateView";
+import { FormScreenSkeleton } from "@/components/ui/ScreenSkeletons";
 import {
   ChecklistItemRow,
   type ChecklistDraftItem,
@@ -45,6 +47,7 @@ export default function QcInspectionScreen() {
 
   const haptics = useHaptics();
   const { user, canInspectQc } = useAuth();
+  const showSkeleton = useFocusSkeleton();
   const { simulatedOffline } = useOfflineQueue();
 
   const bookings = useStudioStore((s) => s.bookings);
@@ -78,6 +81,8 @@ export default function QcInspectionScreen() {
   const [notes, setNotes] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  if (showSkeleton) return <FormScreenSkeleton />;
 
   if (!canInspectQc || !booking || !bookingItem || !equipment || !unit || !user) {
     return (

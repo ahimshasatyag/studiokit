@@ -4,6 +4,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { ClipboardCheck, QrCode, Trash2 } from "lucide-react-native";
 import { colors, radius, spacing } from "@/theme/colors";
 import { useAuth } from "@/hooks/useAuth";
+import { useFocusSkeleton } from "@/hooks/useFocusSkeleton";
 import { useHaptics } from "@/hooks/useHaptics";
 import { useStudioStore } from "@/store/useStudioStore";
 import {
@@ -17,6 +18,7 @@ import { GlassCard } from "@/components/ui/GlassCard";
 import { GlassButton } from "@/components/ui/GlassButton";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { StateView } from "@/components/ui/StateView";
+import { DetailCardSkeleton } from "@/components/ui/ScreenSkeletons";
 import type { UnitStatus } from "@/types/database";
 
 const UNIT_STATUSES: UnitStatus[] = ["available", "rented", "maintenance", "retired"];
@@ -25,6 +27,7 @@ export default function UnitDetailScreen() {
   const { unitId } = useLocalSearchParams<{ unitId: string }>();
   const haptics = useHaptics();
   const { canManageInventory, canInspectQc } = useAuth();
+  const showSkeleton = useFocusSkeleton();
 
   const units = useStudioStore((s) => s.units);
   const equipments = useStudioStore((s) => s.equipments);
@@ -36,6 +39,7 @@ export default function UnitDetailScreen() {
   const [feedback, setFeedback] = useState<string | null>(null);
 
   const unit = units.find((u) => u.id === unitId);
+  if (showSkeleton) return <DetailCardSkeleton />;
   if (!unit) {
     return (
       <View style={styles.root}>

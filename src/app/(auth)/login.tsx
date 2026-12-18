@@ -9,8 +9,10 @@ import {
   View,
 } from "react-native";
 import { router } from "expo-router";
+import { Image } from "expo-image";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Aperture, KeyRound, Mail, ShieldCheck } from "lucide-react-native";
+import Animated, { FadeInDown, useReducedMotion } from "react-native-reanimated";
+import { KeyRound, Mail, ShieldCheck } from "lucide-react-native";
 import { colors, radius, spacing } from "@/theme/colors";
 import { useAuth } from "@/hooks/useAuth";
 import { useHaptics } from "@/hooks/useHaptics";
@@ -19,6 +21,8 @@ import { GlassInput } from "@/components/ui/GlassInput";
 import { GlassButton } from "@/components/ui/GlassButton";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import type { UserRole } from "@/types/database";
+
+const LOGO_WHITE = require("../../../assets/images/studiokitwhite.png");
 
 const DEMO_ROLES: { role: UserRole; title: string; scope: string }[] = [
   { role: "owner", title: "Owner", scope: "Inventaris penuh, plafon penjamin, laporan" },
@@ -30,6 +34,7 @@ const DEMO_ROLES: { role: UserRole; title: string; scope: string }[] = [
 export default function LoginScreen() {
   const insets = useSafeAreaInsets();
   const haptics = useHaptics();
+  const reducedMotion = useReducedMotion();
   const { loginWithEmail, switchDemoRole, isDemoMode } = useAuth();
 
   const [email, setEmail] = useState("");
@@ -73,16 +78,30 @@ export default function LoginScreen() {
         keyboardShouldPersistTaps="handled"
       >
         <View style={styles.header}>
+          {/* Shared-element landing slot for studiokitwhite.png from splash.tsx */}
           <View style={styles.logoMark}>
-            <Aperture size={24} color={colors.accentSoft} strokeWidth={1.8} />
+            <Image
+              source={LOGO_WHITE}
+              style={styles.logoImg}
+              contentFit="contain"
+              accessibilityLabel="Logo StudioKit"
+            />
           </View>
-          <Text style={styles.title}>Masuk ke StudioKit</Text>
-          <Text style={styles.subtitle}>
-            Kelola jadwal unit fisik, verifikasi penjamin, dan inspeksi QC dalam satu alur.
-          </Text>
+          <Animated.View
+            entering={reducedMotion ? undefined : FadeInDown.duration(220)}
+            style={styles.headerCopy}
+          >
+            <Text style={styles.title}>Masuk ke StudioKit</Text>
+            <Text style={styles.subtitle}>
+              Kelola jadwal unit fisik, verifikasi penjamin, dan inspeksi QC dalam satu alur.
+            </Text>
+          </Animated.View>
         </View>
 
-        <GlassCard variant="glass" radiusSize="xl">
+        <Animated.View
+          entering={reducedMotion ? undefined : FadeInDown.delay(70).duration(240)}
+        >
+          <GlassCard variant="glass" radiusSize="xl">
           <View style={styles.formStack}>
             <GlassInput
               label="Email Akun"
@@ -130,6 +149,7 @@ export default function LoginScreen() {
             </Pressable>
           </View>
         </GlassCard>
+        </Animated.View>
 
         {isDemoMode ? (
           <View style={styles.demoSection}>
@@ -175,18 +195,25 @@ const styles = StyleSheet.create({
     gap: spacing.xxl,
   },
   header: {
-    gap: spacing.sm,
+    gap: spacing.md,
+  },
+  headerCopy: {
+    gap: spacing.xs,
   },
   logoMark: {
-    width: 48,
-    height: 48,
+    width: 52,
+    height: 52,
     borderRadius: radius.md,
     backgroundColor: colors.glassFill,
     borderWidth: 1,
     borderColor: colors.accentBorder,
+    padding: 10,
     alignItems: "center",
     justifyContent: "center",
-    marginBottom: 4,
+  },
+  logoImg: {
+    width: "100%",
+    height: "100%",
   },
   title: {
     color: colors.textPrimary,

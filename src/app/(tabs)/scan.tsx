@@ -18,9 +18,10 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { Camera, QrCode, Search } from "lucide-react-native";
-import { colors, radius, spacing } from "@/theme/colors";
+import { colors } from "@/theme/colors";
 import { motion } from "@/theme/motion";
 import { useHaptics } from "@/hooks/useHaptics";
+import { useFocusSkeleton } from "@/hooks/useFocusSkeleton";
 import { useTabBarCollapse } from "@/hooks/useTabBarCollapse";
 import { useStudioStore } from "@/store/useStudioStore";
 import { equipmentService } from "@/services/equipmentService";
@@ -30,6 +31,7 @@ import { GlassCard } from "@/components/ui/GlassCard";
 import { GlassInput } from "@/components/ui/GlassInput";
 import { GlassButton } from "@/components/ui/GlassButton";
 import { StatusBadge } from "@/components/ui/StatusBadge";
+import { ScanSkeleton } from "@/components/ui/ScreenSkeletons";
 
 const RETICLE_HEIGHT = 200;
 
@@ -38,6 +40,7 @@ export default function ScanScreen() {
   const reducedMotion = useReducedMotion();
   const { onTabBarScroll } = useTabBarCollapse();
   const [permission, requestPermission] = useCameraPermissions();
+  const showSkeleton = useFocusSkeleton();
   const units = useStudioStore((s) => s.units);
   const equipments = useStudioStore((s) => s.equipments);
 
@@ -50,13 +53,18 @@ export default function ScanScreen() {
 
   useEffect(() => {
     if (reducedMotion) return;
-    lineY.value = withRepeat(
-      withSequence(
-        withTiming(RETICLE_HEIGHT - 14, { duration: 1500, easing: motion.easingInOut }),
-        withTiming(10, { duration: 1500, easing: motion.easingInOut })
-      ),
-      -1,
-      false
+    lineY.set(
+      withRepeat(
+        withSequence(
+          withTiming(RETICLE_HEIGHT - 14, {
+            duration: 1500,
+            easing: motion.easingInOut,
+          }),
+          withTiming(10, { duration: 1500, easing: motion.easingInOut })
+        ),
+        -1,
+        false
+      )
     );
   }, [lineY, reducedMotion]);
 
@@ -69,7 +77,9 @@ export default function ScanScreen() {
     const unit = equipmentService.findUnitByCodeOrSerial(code);
     if (!unit) {
       haptics.error();
-      setScanError(`Kode "${code}" tidak cocok dengan nomor seri atau QR unit mana pun.`);
+      setScanError(
+        `Kode "${code}" tidak cocok dengan nomor seri atau QR unit mana pun.`
+      );
       return;
     }
 
@@ -85,10 +95,12 @@ export default function ScanScreen() {
 
   const canShowCamera = Platform.OS !== "web" && permission?.granted;
 
+  if (showSkeleton) return <ScanSkeleton />;
+
   return (
     <ScrollView
-      style={styles.root}
-      contentContainerStyle={styles.content}
+      className="flex-1 bg-base"
+      contentContainerStyle={{ paddingBottom: 120 }}
       keyboardShouldPersistTaps="handled"
       onScroll={onTabBarScroll}
       scrollEventThrottle={16}
@@ -98,9 +110,9 @@ export default function ScanScreen() {
         subtitle="Pindai label QR alat atau cari manual lewat nomor seri"
       />
 
-      <View style={styles.body}>
+      <View className="px-5 gap-5">
         {/* Camera Scanner Stage */}
-        <View style={styles.scannerBox}>
+        <View className="h-[260px] rounded-3xl overflow-hidden bg-baseElevated border border-surface/[0.14] items-center justify-center">
           {canShowCamera ? (
             <CameraView
               style={StyleSheet.absoluteFill}
@@ -113,14 +125,14 @@ export default function ScanScreen() {
               }}
             />
           ) : (
-            <View style={styles.cameraFallback}>
+            <View className="p-5 items-center gap-2">
               <Camera size={28} color={colors.textSecondary} strokeWidth={1.7} />
-              <Text style={styles.cameraFallbackTitle}>
+              <Text className="text-surface text-[15px] font-semibold text-center">
                 {Platform.OS === "web"
                   ? "Kamera QR optimal di perangkat iOS / Android"
                   : "Izin kamera diperlukan untuk memindai QR"}
               </Text>
-              <Text style={styles.cameraFallbackSub}>
+              <Text className="text-surface/[0.68] text-[12.5px] text-center max-w-[270px] leading-[18px]">
                 Anda tetap dapat mencari unit menggunakan nomor seri manual di bawah ini.
               </Text>
               {Platform.OS !== "web" ? (
@@ -136,27 +148,37 @@ export default function ScanScreen() {
           {/* Animated Reticle Frame */}
           <View
             pointerEvents="none"
-            style={[
-              styles.reticleFrame,
-              scanSuccessFlash && styles.reticleSuccess,
-            ]}
+            className={[
+              "absolute w-[210px] rounded-2xl overflow-hidden",
+              scanSuccessFlash
+                ? "border-[3px] border-accent"
+                : "border-[1.5px] border-accentSoft/[0.42]",
+            ].join(" ")}
+            style={{ height: RETICLE_HEIGHT }}
           >
             {canShowCamera ? (
-              <Animated.View style={[styles.scanLine, reticleLineStyle]} />
+              <Animated.View
+                className="h-[2px] mx-3.5 bg-accentSoft rounded-full"
+                style={reticleLineStyle}
+              />
             ) : null}
           </View>
         </View>
 
-        {/* Manual Serial Number Fallback (PRD Acceptance Criterion #5) */}
+        {/* Manual Serial Number Fallback */}
         <GlassCard variant="glass" radiusSize="lg">
-          <View style={styles.manualStack}>
-            <Text style={styles.sectionTitle}>Pencarian Nomor Seri Manual</Text>
+          <View className="gap-3">
+            <Text className="text-surface text-[15.5px] font-semibold">
+              Pencarian Nomor Seri Manual
+            </Text>
             <GlassInput
               value={manualQuery}
               onChangeText={setManualQuery}
               placeholder="Contoh: SK-FX3-001 atau SN-FX3-24081"
               autoCapitalize="characters"
-              leftIcon={<Search size={18} color={colors.textSecondary} strokeWidth={1.8} />}
+              leftIcon={
+                <Search size={18} color={colors.textSecondary} strokeWidth={1.8} />
+              }
               error={scanError ?? undefined}
             />
             <GlassButton
@@ -169,9 +191,11 @@ export default function ScanScreen() {
         </GlassCard>
 
         {/* Quick unit picker list for fast warehouse lookup */}
-        <View style={styles.quickBlock}>
-          <Text style={styles.sectionTitle}>Daftar Cepat Unit Fisik</Text>
-          <View style={styles.quickList}>
+        <View className="gap-3">
+          <Text className="text-surface text-[15.5px] font-semibold">
+            Daftar Cepat Unit Fisik
+          </Text>
+          <View className="gap-2">
             {units.slice(0, 6).map((u) => {
               const eq = equipments.find((e) => e.id === u.equipment_id);
               return (
@@ -180,11 +204,16 @@ export default function ScanScreen() {
                   onPress={() => resolveUnit(u.qr_code)}
                   accessibilityRole="button"
                   accessibilityLabel={`Buka unit ${u.qr_code}`}
-                  style={({ pressed }) => [styles.unitRow, pressed && styles.pressed]}
+                  className="min-h-[58px] flex-row items-center justify-between gap-3 bg-surface/[0.07] border border-surface/[0.14] rounded-[14px] px-3 py-2 active:opacity-75"
                 >
-                  <View style={styles.flex1}>
-                    <Text style={styles.unitCode}>{u.qr_code}</Text>
-                    <Text style={styles.unitMeta} numberOfLines={1}>
+                  <View className="flex-1">
+                    <Text className="text-accentSoft text-[14px] font-bold">
+                      {u.qr_code}
+                    </Text>
+                    <Text
+                      className="text-surface/[0.68] text-[12.5px] mt-0.5"
+                      numberOfLines={1}
+                    >
                       {eq?.name ?? "Unit"} · {u.serial_number}
                     </Text>
                   </View>
@@ -208,107 +237,3 @@ export default function ScanScreen() {
     </ScrollView>
   );
 }
-
-const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-    backgroundColor: colors.base,
-  },
-  content: {
-    paddingBottom: 120,
-  },
-  body: {
-    paddingHorizontal: spacing.xl,
-    gap: spacing.xl,
-  },
-  scannerBox: {
-    height: 260,
-    borderRadius: radius.xl,
-    overflow: "hidden",
-    backgroundColor: colors.baseElevated,
-    borderWidth: 1,
-    borderColor: colors.glassBorder,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  cameraFallback: {
-    padding: spacing.xl,
-    alignItems: "center",
-    gap: spacing.sm,
-  },
-  cameraFallbackTitle: {
-    color: colors.textPrimary,
-    fontSize: 15,
-    fontWeight: "600",
-    textAlign: "center",
-  },
-  cameraFallbackSub: {
-    color: colors.textSecondary,
-    fontSize: 12.5,
-    textAlign: "center",
-    maxWidth: 270,
-    lineHeight: 18,
-  },
-  reticleFrame: {
-    position: "absolute",
-    width: 210,
-    height: RETICLE_HEIGHT,
-    borderRadius: radius.lg,
-    borderWidth: 1.5,
-    borderColor: colors.accentBorder,
-    overflow: "hidden",
-  },
-  reticleSuccess: {
-    borderColor: colors.accent,
-    borderWidth: 3,
-  },
-  scanLine: {
-    height: 2,
-    marginHorizontal: 14,
-    backgroundColor: colors.accentSoft,
-    borderRadius: 2,
-  },
-  manualStack: {
-    gap: spacing.md,
-  },
-  sectionTitle: {
-    color: colors.textPrimary,
-    fontSize: 15.5,
-    fontWeight: "600",
-  },
-  quickBlock: {
-    gap: spacing.md,
-  },
-  quickList: {
-    gap: spacing.sm,
-  },
-  unitRow: {
-    minHeight: 58,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: spacing.md,
-    backgroundColor: colors.glassFill,
-    borderWidth: 1,
-    borderColor: colors.glassBorder,
-    borderRadius: radius.md,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-  },
-  pressed: {
-    opacity: 0.78,
-  },
-  flex1: {
-    flex: 1,
-  },
-  unitCode: {
-    color: colors.accentSoft,
-    fontSize: 14,
-    fontWeight: "700",
-  },
-  unitMeta: {
-    color: colors.textSecondary,
-    fontSize: 12.5,
-    marginTop: 2,
-  },
-});

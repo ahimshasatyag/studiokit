@@ -4,7 +4,7 @@
     "slug": "studiokit",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/images/icon.png",
+    "icon": "./assets/images/studiokitorange.png",
     "scheme": "studiokit",
     "userInterfaceStyle": "dark",
     "backgroundColor": "#000000",
@@ -14,9 +14,7 @@
     "android": {
       "adaptiveIcon": {
         "backgroundColor": "#000000",
-        "foregroundImage": "./assets/images/android-icon-foreground.png",
-        "backgroundImage": "./assets/images/android-icon-background.png",
-        "monochromeImage": "./assets/images/android-icon-monochrome.png"
+        "foregroundImage": "./assets/images/studiokitorange.png"
       },
       "predictiveBackGestureEnabled": false,
       "permissions": [
@@ -27,7 +25,7 @@
     },
     "web": {
       "output": "server",
-      "favicon": "./assets/images/favicon.png"
+      "favicon": "./assets/images/studiokitorange.png"
     },
     "plugins": [
       "expo-router",
@@ -35,8 +33,8 @@
         "expo-splash-screen",
         {
           "backgroundColor": "#000000",
-          "image": "./assets/images/splash-icon.png",
-          "imageWidth": 76
+          "image": "./assets/images/studiokitwhite.png",
+          "imageWidth": 96
         }
       ],
       [
@@ -52,7 +50,8 @@
         }
       ],
       "expo-image",
-      "expo-secure-store"
+      "expo-secure-store",
+      "expo-video"
     ],
     "experiments": {
       "typedRoutes": true,

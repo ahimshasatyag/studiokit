@@ -10,6 +10,7 @@ export interface ScreenHeaderProps {
   title: string;
   subtitle?: string;
   showBack?: boolean;
+  centered?: boolean;
   onBack?: () => void;
   rightSlot?: React.ReactNode;
   className?: string;
@@ -19,6 +20,7 @@ export function ScreenHeader({
   title,
   subtitle,
   showBack = false,
+  centered = false,
   onBack,
   rightSlot,
   className = "",
@@ -56,21 +58,32 @@ export function ScreenHeader({
           </Pressable>
         ) : null}
 
-        <View className="flex-1 gap-0.5">
+        <View className={`flex-1 gap-0.5 ${centered ? "items-center" : ""}`}>
           <Text
-            className="text-surface text-[22px] font-bold tracking-[-0.3px]"
+            className={`text-surface text-[22px] font-bold tracking-[-0.3px] ${
+              centered ? "text-center" : ""
+            }`}
             numberOfLines={1}
           >
             {title}
           </Text>
           {subtitle ? (
-            <Text className="text-surface/[0.68] text-[13px]" numberOfLines={1}>
+            <Text
+              className={`text-surface/[0.68] text-[13px] ${
+                centered ? "text-center" : ""
+              }`}
+              numberOfLines={1}
+            >
               {subtitle}
             </Text>
           ) : null}
         </View>
 
-        {rightSlot ? <View className="shrink-0">{rightSlot}</View> : null}
+        {rightSlot ? (
+          <View className="shrink-0">{rightSlot}</View>
+        ) : centered && showBack ? (
+          <View className="w-11 h-11 shrink-0" />
+        ) : null}
       </View>
     </View>
   );

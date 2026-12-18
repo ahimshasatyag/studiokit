@@ -15,9 +15,13 @@ export default function RootLayout() {
   const bootstrap = useStudioStore((s) => s.bootstrap);
 
   useEffect(() => {
-    bootstrap().finally(() => {
+    bootstrap();
+    // Safety net: splash.tsx hides native splash on VideoView onFirstFrameRender,
+    // this guarantees it still hides if deep-linked to another screen.
+    const safetyTimer = setTimeout(() => {
       SplashScreen.hideAsync().catch(() => {});
-    });
+    }, 1500);
+    return () => clearTimeout(safetyTimer);
   }, [bootstrap]);
 
   return (
@@ -41,6 +45,8 @@ export default function RootLayout() {
           <Stack.Screen name="booking/[id]" />
           <Stack.Screen name="qc/[bookingItemId]" />
           <Stack.Screen name="maintenance/index" />
+          <Stack.Screen name="categories" />
+          <Stack.Screen name="notifications" />
         </Stack>
       </SafeAreaProvider>
     </GestureHandlerRootView>

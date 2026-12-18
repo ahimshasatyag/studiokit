@@ -11,8 +11,8 @@ export default function AuthLayout() {
       }}
     >
       <Stack.Screen name="splash" />
-      <Stack.Screen name="login" />
-      <Stack.Screen name="register" />
+      <Stack.Screen name="login" options={{ animation: "none" }} />
+      <Stack.Screen name="register" options={{ animation: "fade_from_bottom" }} />
     </Stack>
   );
 }

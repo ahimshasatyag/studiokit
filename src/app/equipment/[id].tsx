@@ -1,18 +1,45 @@
-import React, { useMemo } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import React, { useMemo, useState } from "react";
+import {
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { Image } from "expo-image";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Calendar } from "react-native-calendars";
-import { Camera, CheckSquare, Edit3, QrCode } from "lucide-react-native";
-import { colors, radius, spacing } from "@/theme/colors";
+import {
+  Camera,
+  CheckSquare,
+  ChevronLeft,
+  ChevronRight,
+  Edit3,
+  QrCode,
+  ShieldCheck,
+} from "lucide-react-native";
+import { colors } from "@/theme/colors";
 import { useAuth } from "@/hooks/useAuth";
+import { useFocusSkeleton } from "@/hooks/useFocusSkeleton";
+import { useTabSkeleton } from "@/hooks/useTabSkeleton";
+import { useHaptics } from "@/hooks/useHaptics";
 import { useStudioStore } from "@/store/useStudioStore";
 import { formatIDR, getUnitStatusLabel } from "@/lib/format";
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { GlassButton } from "@/components/ui/GlassButton";
 import { StatusBadge } from "@/components/ui/StatusBadge";
-import { StateView } from "@/components/ui/StateView";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { ErrorState } from "@/components/ui/ErrorState";
+import {
+  EquipmentDetailSkeleton,
+  TabPanelSkeleton,
+} from "@/components/ui/ScreenSkeletons";
+
+type DetailTab = "overview" | "units" | "calendar";
+
+const HERO_HEIGHT = 292;
 
 function getDateList(startIso: string, endIso: string): string[] {
   const dates: string[] = [];
@@ -32,11 +59,18 @@ function getDateList(startIso: string, endIso: string): string[] {
 
 export default function EquipmentDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const insets = useSafeAreaInsets();
+  const haptics = useHaptics();
   const { user, canManageInventory } = useAuth();
+  const showSkeleton = useFocusSkeleton();
+
   const equipments = useStudioStore((s) => s.equipments);
   const categories = useStudioStore((s) => s.categories);
   const units = useStudioStore((s) => s.units);
   const bookings = useStudioStore((s) => s.bookings);
+
+  const [activeTab, setActiveTab] = useState<DetailTab>("overview");
+  const tabSwitching = useTabSkeleton(activeTab, 220);
 
   const equipment = equipments.find((e) => e.id === id);
   const equipmentUnits = useMemo(
@@ -45,7 +79,15 @@ export default function EquipmentDetailScreen() {
   );
 
   const markedDates = useMemo(() => {
-    const marks: Record<string, { marked?: boolean; dotColor?: string; selected?: boolean; selectedColor?: string }> = {};
+    const marks: Record<
+      string,
+      {
+        marked?: boolean;
+        dotColor?: string;
+        selected?: boolean;
+        selectedColor?: string;
+      }
+    > = {};
     const unitIds = new Set(equipmentUnits.map((u) => u.id));
     for (const b of bookings) {
       if (!["pending", "approved", "active"].includes(b.status)) continue;
@@ -55,24 +97,26 @@ export default function EquipmentDetailScreen() {
           marked: true,
           dotColor: colors.accentSoft,
           selected: true,
-          selectedColor: "rgba(212, 88, 28, 0.32)",
+          selectedColor: "rgba(212, 88, 28, 0.34)",
         };
       }
     }
     return marks;
   }, [bookings, equipmentUnits]);
 
+  if (showSkeleton) return <EquipmentDetailSkeleton />;
+
   if (!equipment) {
     return (
-      <View style={styles.root}>
-        <ScreenHeader title="Detail Alat" showBack />
-        <View style={styles.pad}>
-          <StateView
-            mode="error"
+      <View className="flex-1 bg-base">
+        <ScreenHeader title="Detail Alat" showBack centered />
+        <View className="p-5">
+          <ErrorState
+            preset="notFound"
             title="Alat tidak ditemukan"
             description="Model alat ini mungkin sudah dinonaktifkan atau tautan tidak valid."
-            actionLabel="Kembali ke Katalog"
-            onAction={() => router.replace("/(tabs)/catalog")}
+            retryLabel="Kembali ke Katalog"
+            onRetry={() => router.replace("/(tabs)/catalog")}
           />
         </View>
       </View>
@@ -80,384 +124,382 @@ export default function EquipmentDetailScreen() {
   }
 
   const categoryName =
-    categories.find((c) => c.id === equipment.category_id)?.name ?? "Alat Produksi";
-  const availableUnits = equipmentUnits.filter((u) => u.status === "available");
+    categories.find((c) => c.id === equipment.category_id)?.name ??
+    "Alat Produksi";
+  const activeUnits = equipmentUnits.filter((u) => u.status !== "retired");
+  const availableUnits = activeUnits.filter((u) => u.status === "available");
+  const specEntries = Object.entries(equipment.specs);
+
+  const handleBack = () => {
+    haptics.light();
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace("/(tabs)/catalog");
+    }
+  };
 
   return (
-    <View style={styles.root}>
-      <ScreenHeader
-        title={equipment.name}
-        subtitle={`${equipment.brand} · ${categoryName}`}
-        showBack
-        rightSlot={
-          canManageInventory ? (
-            <Pressable
-              onPress={() => router.push(`/equipment/form?id=${equipment.id}`)}
-              accessibilityRole="button"
-              accessibilityLabel="Edit alat ini"
-              style={({ pressed }) => [styles.editBtn, pressed && styles.pressed]}
-            >
-              <Edit3 size={18} color={colors.textPrimary} strokeWidth={1.9} />
-            </Pressable>
-          ) : null
-        }
-      />
-
+    <View className="flex-1 bg-base">
       <ScrollView
-        contentContainerStyle={styles.scroll}
+        contentContainerStyle={{
+          paddingBottom: user?.role !== "staff_qc" ? 120 + insets.bottom : 40,
+        }}
         showsVerticalScrollIndicator={false}
       >
-        {/* Hero Image */}
-        <View style={styles.heroImageWrap}>
+        {/* Full-Bleed Equipment Gallery Hero */}
+        <View className="w-full bg-baseElevated" style={{ height: HERO_HEIGHT }}>
           {equipment.thumbnail_url ? (
             <Image
               source={{ uri: equipment.thumbnail_url }}
-              style={styles.heroImage}
+              style={StyleSheet.absoluteFill}
               contentFit="cover"
               transition={200}
+              accessibilityLabel={`Foto ${equipment.name}`}
             />
           ) : (
-            <View style={styles.heroPlaceholder}>
-              <Camera size={36} color={colors.textMuted} strokeWidth={1.5} />
+            <View className="flex-1 items-center justify-center">
+              <Camera size={40} color={colors.textMuted} strokeWidth={1.5} />
             </View>
           )}
-        </View>
 
-        {/* Pricing Summary Glass Card */}
-        <GlassCard variant="glass" radiusSize="xl">
-          <View style={styles.priceGrid}>
-            <View style={styles.priceCol}>
-              <Text style={styles.metaLabel}>Tarif Sewa</Text>
-              <Text style={styles.priceBig}>{formatIDR(equipment.daily_rate)}</Text>
-              <Text style={styles.metaSub}>per 24 jam</Text>
-            </View>
-            <View style={styles.dividerV} />
-            <View style={styles.priceCol}>
-              <Text style={styles.metaLabel}>Deposit Standar</Text>
-              <Text style={styles.priceSecondary}>{formatIDR(equipment.deposit_amount)}</Text>
-              <Text style={styles.metaSub}>atau jaminan terverifikasi</Text>
-            </View>
+          {/* Subtle top & bottom contrast scrim */}
+          <View
+            pointerEvents="none"
+            className="absolute inset-0 bg-black/[0.28]"
+          />
+          <View
+            pointerEvents="none"
+            className="absolute left-0 right-0 bottom-0 h-28 bg-black/[0.55]"
+          />
+
+          {/* Floating Top Controls: Back + Owner/Admin Edit */}
+          <View
+            className="absolute left-5 right-5 flex-row items-center justify-between"
+            style={{ top: Math.max(insets.top, 14) + 6 }}
+          >
+            <Pressable
+              onPress={handleBack}
+              accessibilityRole="button"
+              accessibilityLabel="Kembali"
+              className="w-11 h-11 rounded-full bg-black/65 border border-surface/25 items-center justify-center active:opacity-75"
+            >
+              <ChevronLeft size={22} color={colors.textPrimary} strokeWidth={2} />
+            </Pressable>
+
+            {canManageInventory ? (
+              <Pressable
+                onPress={() => {
+                  haptics.light();
+                  router.push(`/equipment/form?id=${equipment.id}`);
+                }}
+                accessibilityRole="button"
+                accessibilityLabel="Edit alat ini"
+                className="w-11 h-11 rounded-full bg-black/65 border border-surface/25 items-center justify-center active:opacity-75"
+              >
+                <Edit3 size={18} color={colors.accentSoft} strokeWidth={2} />
+              </Pressable>
+            ) : null}
           </View>
-        </GlassCard>
 
-        {/* Specs */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Spesifikasi Teknis</Text>
-          <GlassCard>
-            <View style={styles.specList}>
-              {Object.entries(equipment.specs).map(([k, v], idx) => (
-                <View
-                  key={k}
-                  style={[styles.specRow, idx > 0 && styles.specRowBorder]}
-                >
-                  <Text style={styles.specKey}>{k}</Text>
-                  <Text style={styles.specVal}>{v}</Text>
-                </View>
-              ))}
-            </View>
-          </GlassCard>
-        </View>
-
-        {/* Kit Checklist Template */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>
-            Kelengkapan Kit Standar ({equipment.kit_templates.length} item)
-          </Text>
-          <GlassCard>
-            <View style={styles.kitList}>
-              {equipment.kit_templates.map((kit) => (
-                <View key={kit.id} style={styles.kitRow}>
-                  <CheckSquare size={16} color={colors.accentSoft} strokeWidth={1.8} />
-                  <Text style={styles.kitName}>{kit.item_name}</Text>
-                  <Text style={styles.kitQty}>x{kit.qty_default}</Text>
-                  {kit.is_critical ? (
-                    <Text style={styles.critical}>Wajib</Text>
-                  ) : null}
-                </View>
-              ))}
-            </View>
-          </GlassCard>
-        </View>
-
-        {/* Physical Units by Serial Number */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>
-            Unit Fisik & Nomor Seri ({availableUnits.length} tersedia dari {equipmentUnits.length})
-          </Text>
-          {equipmentUnits.length === 0 ? (
-            <StateView
-              mode="empty"
-              title="Belum ada unit fisik terdaftar"
-              description="Tambahkan nomor seri dan kode QR unit agar alat ini bisa dijadwalkan sewa."
-              actionLabel={canManageInventory ? "Tambah Unit" : undefined}
-              onAction={
-                canManageInventory
-                  ? () => router.push(`/equipment/form?id=${equipment.id}`)
-                  : undefined
+          {/* Availability Pill anchored cleanly above curved sheet */}
+          <View className="absolute left-5 bottom-10">
+            <StatusBadge
+              label={
+                availableUnits.length > 0
+                  ? `${availableUnits.length} dari ${activeUnits.length} Unit Siap`
+                  : "Semua Unit Terpakai"
               }
+              tone={availableUnits.length > 0 ? "success" : "warning"}
+              showDot
             />
-          ) : (
-            <View style={styles.unitStack}>
-              {equipmentUnits.map((u) => (
-                <GlassCard
-                  key={u.id}
-                  onPress={() => router.push(`/unit/${u.id}`)}
-                  contentStyle={styles.unitRow}
-                >
-                  <View style={styles.unitIcon}>
-                    <QrCode size={18} color={colors.accentSoft} strokeWidth={1.8} />
-                  </View>
-                  <View style={styles.flex1}>
-                    <Text style={styles.unitSerial}>{u.serial_number}</Text>
-                    <Text style={styles.unitQr}>QR: {u.qr_code}</Text>
-                  </View>
-                  <StatusBadge
-                    label={getUnitStatusLabel(u.status)}
-                    tone={
-                      u.status === "available"
-                        ? "success"
-                        : u.status === "rented"
-                          ? "accent"
-                          : "danger"
-                    }
-                    showDot
-                  />
-                </GlassCard>
-              ))}
-            </View>
-          )}
+          </View>
         </View>
 
-        {/* Availability Calendar */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Kalender Jadwal Terpakai</Text>
-          <View style={styles.calendarCard}>
-            <Calendar
-              markedDates={markedDates}
-              theme={{
-                calendarBackground: "transparent",
-                monthTextColor: colors.textPrimary,
-                dayTextColor: colors.textPrimary,
-                textDisabledColor: colors.textMuted,
-                todayTextColor: colors.accentSoft,
-                arrowColor: colors.accentSoft,
-                textSectionTitleColor: colors.textSecondary,
-              }}
-            />
-            <Text style={styles.calendarHint}>
-              Tanggal bertanda oranye memiliki booking aktif/menunggu. Sistem tetap memvalidasi konflik per nomor seri unit.
-            </Text>
-          </View>
+        {/* Overlapping Curved Dark Sheet with Unified Single Card */}
+        <View className="-mt-7 rounded-t-[32px] bg-base px-5 pt-6">
+          <GlassCard variant="glass" radiusSize="xl" contentClassName="p-5 gap-5">
+            {/* Identity & Deposit Summary */}
+            <View className="gap-1.5">
+              <Text className="text-accentSoft text-[13px] font-semibold">
+                {equipment.brand} · {categoryName}
+              </Text>
+              <Text className="text-surface text-[24px] font-bold tracking-[-0.4px] leading-[30px]">
+                {equipment.name}
+              </Text>
+              <View className="flex-row items-center gap-2 mt-1">
+                <ShieldCheck size={15} color={colors.textSecondary} strokeWidth={1.85} />
+                <Text className="text-surface/[0.66] text-[13px] flex-1">
+                  Deposit standar {formatIDR(equipment.deposit_amount)} · bisa memakai penjamin terverifikasi
+                </Text>
+              </View>
+            </View>
+
+            {/* Segmented Detail Tabs */}
+            <View
+              accessibilityRole="tablist"
+              className="flex-row bg-black/35 border border-surface/[0.12] rounded-2xl p-1 gap-1"
+            >
+              {[
+                { id: "overview" as const, label: "Spesifikasi & Kit" },
+                { id: "units" as const, label: `Unit (${equipmentUnits.length})` },
+                { id: "calendar" as const, label: "Kalender" },
+              ].map((tab) => {
+                const active = activeTab === tab.id;
+                return (
+                  <Pressable
+                    key={tab.id}
+                    onPress={() => {
+                      haptics.light();
+                      setActiveTab(tab.id);
+                    }}
+                    accessibilityRole="tab"
+                    accessibilityState={{ selected: active }}
+                    className={[
+                      "flex-1 min-h-[40px] rounded-xl items-center justify-center px-2 active:opacity-80",
+                      active ? "bg-surface/[0.14] border border-surface/[0.18]" : "",
+                    ]
+                      .filter(Boolean)
+                      .join(" ")}
+                  >
+                    <Text
+                      className={
+                        active
+                          ? "text-surface text-[13px] font-semibold"
+                          : "text-surface/[0.62] text-[13px] font-medium"
+                      }
+                      numberOfLines={1}
+                    >
+                      {tab.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+
+            {/* Tab 1: Specs & Standard Kit */}
+            {tabSwitching ? (
+              <TabPanelSkeleton
+                variant={
+                  activeTab === "calendar"
+                    ? "calendar"
+                    : activeTab === "units"
+                      ? "list"
+                      : "detail"
+                }
+                count={4}
+              />
+            ) : activeTab === "overview" ? (
+              <View className="gap-5">
+                {specEntries.length > 0 ? (
+                  <View className="gap-2.5 pt-1 border-t border-surface/[0.1]">
+                    <Text className="text-surface text-[15.5px] font-semibold pt-2">
+                      Spesifikasi Teknis
+                    </Text>
+                    <View className="gap-2">
+                      {specEntries.map(([key, val], idx) => (
+                        <View
+                          key={key}
+                          className={[
+                            "flex-row items-center justify-between gap-3 py-2",
+                            idx > 0 ? "border-t border-surface/[0.08]" : "",
+                          ]
+                            .filter(Boolean)
+                            .join(" ")}
+                        >
+                          <Text className="text-surface/[0.58] text-[13px]">
+                            {key}
+                          </Text>
+                          <Text
+                            className="text-surface text-[13.5px] font-semibold text-right flex-1"
+                            numberOfLines={2}
+                          >
+                            {val}
+                          </Text>
+                        </View>
+                      ))}
+                    </View>
+                  </View>
+                ) : null}
+
+                <View className="gap-2.5 pt-4 border-t border-surface/[0.1]">
+                  <View className="flex-row items-center justify-between">
+                    <Text className="text-surface text-[15.5px] font-semibold">
+                      Kelengkapan Kit QC
+                    </Text>
+                    <Text className="text-surface/[0.58] text-[12.5px]">
+                      {equipment.kit_templates.length} item standar
+                    </Text>
+                  </View>
+
+                  <View>
+                    {equipment.kit_templates.map((kit, idx) => (
+                      <View
+                        key={kit.id}
+                        className={[
+                          "flex-row items-center gap-3 py-3",
+                          idx > 0 ? "border-t border-surface/[0.08]" : "",
+                        ]
+                          .filter(Boolean)
+                          .join(" ")}
+                      >
+                        <CheckSquare
+                          size={16}
+                          color={kit.is_critical ? colors.accentSoft : colors.textSecondary}
+                          strokeWidth={1.9}
+                        />
+                        <Text className="flex-1 text-surface text-[14px]">
+                          {kit.item_name}
+                        </Text>
+                        <Text className="text-surface/[0.68] text-[13px] font-semibold">
+                          x{kit.qty_default}
+                        </Text>
+                        {kit.is_critical ? (
+                          <View className="bg-accentSoft/[0.14] border border-accentSoft/[0.32] rounded-md px-1.5 py-0.5">
+                            <Text className="text-accentSoft text-[11px] font-semibold">
+                              Wajib
+                            </Text>
+                          </View>
+                        ) : null}
+                      </View>
+                    ))}
+                  </View>
+                </View>
+              </View>
+            ) : null}
+
+            {/* Tab 2: Physical Units by Serial Number */}
+            {!tabSwitching && activeTab === "units" ? (
+              <View className="pt-2 border-t border-surface/[0.1]">
+                {equipmentUnits.length === 0 ? (
+                  <EmptyState
+                    preset="equipment"
+                    title="Belum ada unit fisik terdaftar"
+                    description="Tambahkan nomor seri dan kode QR unit agar model ini bisa dijadwalkan sewa."
+                    actionLabel={canManageInventory ? "Tambah Unit Fisik" : undefined}
+                    onAction={
+                      canManageInventory
+                        ? () => router.push(`/equipment/form?id=${equipment.id}`)
+                        : undefined
+                    }
+                  />
+                ) : (
+                  equipmentUnits.map((u, idx) => (
+                    <Pressable
+                      key={u.id}
+                      onPress={() => {
+                        haptics.light();
+                        router.push(`/unit/${u.id}`);
+                      }}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Buka unit ${u.serial_number}, status ${getUnitStatusLabel(u.status)}`}
+                      className={[
+                        "flex-row items-center gap-3 py-3 active:opacity-75",
+                        idx > 0 ? "border-t border-surface/[0.08]" : "",
+                      ]
+                        .filter(Boolean)
+                        .join(" ")}
+                    >
+                      <View className="w-10 h-10 rounded-xl bg-accent/[0.16] border border-accentSoft/[0.28] items-center justify-center">
+                        <QrCode size={18} color={colors.accentSoft} strokeWidth={1.85} />
+                      </View>
+                      <View className="flex-1 gap-0.5">
+                        <Text className="text-surface text-[14.5px] font-semibold">
+                          {u.serial_number}
+                        </Text>
+                        <Text className="text-surface/[0.58] text-[12px]">
+                          QR: {u.qr_code}
+                        </Text>
+                      </View>
+                      <StatusBadge
+                        label={getUnitStatusLabel(u.status)}
+                        tone={
+                          u.status === "available"
+                            ? "success"
+                            : u.status === "rented"
+                              ? "accent"
+                              : "danger"
+                        }
+                        showDot
+                      />
+                      <ChevronRight
+                        size={16}
+                        color={colors.textMuted}
+                        strokeWidth={1.9}
+                      />
+                    </Pressable>
+                  ))
+                )}
+              </View>
+            ) : null}
+
+            {/* Tab 3: Availability Calendar */}
+            {!tabSwitching && activeTab === "calendar" ? (
+              <View className="pt-2 border-t border-surface/[0.1] gap-3">
+                <Calendar
+                  markedDates={markedDates}
+                  theme={{
+                    calendarBackground: "transparent",
+                    monthTextColor: colors.textPrimary,
+                    dayTextColor: colors.textPrimary,
+                    textDisabledColor: colors.textMuted,
+                    todayTextColor: colors.accentSoft,
+                    arrowColor: colors.accentSoft,
+                    textSectionTitleColor: colors.textSecondary,
+                  }}
+                />
+                <View className="flex-row items-center gap-4 pt-2 border-t border-surface/[0.08]">
+                  <View className="flex-row items-center gap-1.5">
+                    <View className="w-2.5 h-2.5 rounded-full bg-accentSoft" />
+                    <Text className="text-surface/[0.68] text-[12px]">
+                      Ada jadwal booking
+                    </Text>
+                  </View>
+                  <View className="flex-row items-center gap-1.5">
+                    <View className="w-2.5 h-2.5 rounded-full bg-surface/30" />
+                    <Text className="text-surface/[0.68] text-[12px]">
+                      Validasi per nomor seri
+                    </Text>
+                  </View>
+                </View>
+              </View>
+            ) : null}
+          </GlassCard>
         </View>
       </ScrollView>
 
+      {/* Safe-Area Sticky Bottom Action Dock */}
       {user?.role !== "staff_qc" ? (
-        <View style={styles.stickyBar}>
-          <GlassButton
-            label={
-              equipmentUnits.length > 0
-                ? "Ajukan Sewa Alat Ini"
-                : "Belum Ada Unit Tersedia"
-            }
-            disabled={equipmentUnits.length === 0}
-            onPress={() => router.push(`/booking/create?equipmentId=${equipment.id}`)}
-            fullWidth
-          />
+        <View
+          className="absolute left-0 right-0 bottom-0 bg-[#0A0A0A]/[0.96] border-t border-surface/[0.14] px-5 pt-3.5 flex-row items-center gap-4"
+          style={{ paddingBottom: Math.max(insets.bottom, 16) }}
+        >
+          <View className="gap-0.5">
+            <Text className="text-surface/[0.58] text-[11.5px] font-medium">
+              Tarif sewa
+            </Text>
+            <View className="flex-row items-baseline gap-1">
+              <Text className="text-accentSoft text-[18px] font-bold">
+                {formatIDR(equipment.daily_rate)}
+              </Text>
+              <Text className="text-surface/[0.6] text-[12px]">/ hari</Text>
+            </View>
+          </View>
+
+          <View className="flex-1">
+            <GlassButton
+              label={
+                activeUnits.length > 0 ? "Ajukan Sewa" : "Unit Belum Tersedia"
+              }
+              disabled={activeUnits.length === 0}
+              onPress={() =>
+                router.push(`/booking/create?equipmentId=${equipment.id}`)
+              }
+              fullWidth
+            />
+          </View>
         </View>
       ) : null}
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-    backgroundColor: colors.base,
-  },
-  pad: {
-    padding: spacing.xl,
-  },
-  editBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: radius.md,
-    backgroundColor: colors.glassFill,
-    borderWidth: 1,
-    borderColor: colors.glassBorder,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  pressed: {
-    opacity: 0.75,
-  },
-  scroll: {
-    paddingHorizontal: spacing.xl,
-    paddingBottom: 110,
-    gap: spacing.xl,
-  },
-  heroImageWrap: {
-    width: "100%",
-    height: 220,
-    borderRadius: radius.xl,
-    overflow: "hidden",
-    backgroundColor: colors.baseElevated,
-    borderWidth: 1,
-    borderColor: colors.glassBorder,
-  },
-  heroImage: {
-    width: "100%",
-    height: 220,
-  },
-  heroPlaceholder: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  priceGrid: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.md,
-  },
-  priceCol: {
-    flex: 1,
-    gap: 3,
-  },
-  dividerV: {
-    width: 1,
-    height: 48,
-    backgroundColor: colors.glassBorder,
-  },
-  metaLabel: {
-    color: colors.textSecondary,
-    fontSize: 12,
-  },
-  priceBig: {
-    color: colors.accentSoft,
-    fontSize: 20,
-    fontWeight: "700",
-  },
-  priceSecondary: {
-    color: colors.textPrimary,
-    fontSize: 18,
-    fontWeight: "700",
-  },
-  metaSub: {
-    color: colors.textMuted,
-    fontSize: 11.5,
-  },
-  section: {
-    gap: spacing.md,
-  },
-  sectionTitle: {
-    color: colors.textPrimary,
-    fontSize: 16,
-    fontWeight: "600",
-  },
-  specList: {
-    gap: spacing.sm,
-  },
-  specRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    gap: spacing.md,
-    paddingVertical: 6,
-  },
-  specRowBorder: {
-    borderTopWidth: 1,
-    borderTopColor: colors.glassBorder,
-  },
-  specKey: {
-    color: colors.textSecondary,
-    fontSize: 13.5,
-  },
-  specVal: {
-    color: colors.textPrimary,
-    fontSize: 13.5,
-    fontWeight: "600",
-    textAlign: "right",
-    flexShrink: 1,
-  },
-  kitList: {
-    gap: spacing.md,
-  },
-  kitRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
-  },
-  kitName: {
-    flex: 1,
-    color: colors.textPrimary,
-    fontSize: 14,
-  },
-  kitQty: {
-    color: colors.textSecondary,
-    fontSize: 13,
-    fontWeight: "600",
-  },
-  critical: {
-    color: colors.accentSoft,
-    fontSize: 11,
-    fontWeight: "600",
-    backgroundColor: colors.accentSoftTint,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 6,
-  },
-  unitStack: {
-    gap: spacing.sm,
-  },
-  unitRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.md,
-    padding: spacing.md,
-  },
-  unitIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: radius.md,
-    backgroundColor: colors.accentTint,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  flex1: {
-    flex: 1,
-  },
-  unitSerial: {
-    color: colors.textPrimary,
-    fontSize: 14.5,
-    fontWeight: "600",
-  },
-  unitQr: {
-    color: colors.textSecondary,
-    fontSize: 12,
-    marginTop: 2,
-  },
-  calendarCard: {
-    backgroundColor: colors.glassFill,
-    borderWidth: 1,
-    borderColor: colors.glassBorder,
-    borderRadius: radius.lg,
-    padding: spacing.md,
-    gap: spacing.sm,
-  },
-  calendarHint: {
-    color: colors.textMuted,
-    fontSize: 12,
-    lineHeight: 17,
-    paddingHorizontal: spacing.xs,
-  },
-  stickyBar: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    bottom: 0,
-    paddingHorizontal: spacing.xl,
-    paddingTop: spacing.md,
-    paddingBottom: 28,
-    backgroundColor: "rgba(0, 0, 0, 0.92)",
-    borderTopWidth: 1,
-    borderTopColor: colors.glassBorder,
-  },
-});
